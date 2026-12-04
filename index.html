@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude's Horizon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a hushed, first-person film, then a sober forecast desk
+   IDEA METR's "time horizon" drawn as a real horizon before dawn; Claude is the morning star climbing a log scale of work-time toward sunrise
+   PICTURE full-bleed generative seascape (WebGL) carrying the measured constellation, then copies, a city of light, slow atoms, ripples and a fan of futures
+   COLOUR one fixed night world: abyss #070a10, bone #efe8dc, ember #ff8a5c for Claude and the forecast, tide #8cc7bd for what was measured
+   TYPE Newsreader for the voice and headings, Inter for labels and data
+   LAYOUT film fills the first screen: name top left, year top right, narration low left over the sea, controls along the bottom; phones keep that order */
+:root{color-scheme:dark;--bg:#070a10;--bg2:#0b1018;--ink:#efe8dc;--mute:#a4abb3;--line:rgba(239,232,220,.14);--ember:#ff8a5c;--tide:#8cc7bd;--serif:"Newsreader",Georgia,"Times New Roman",serif;--sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+html{scroll-padding-top:24px}
+body{font:16px/1.55 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--tide);text-underline-offset:3px}
+button{font:inherit;color:inherit}
+.film{position:relative;height:100svh;min-height:600px;max-height:1100px;overflow:hidden;background:#04060a;isolation:isolate;user-select:none;-webkit-user-select:none}
+.film.nogl{background:linear-gradient(#03050a 0%,#0a0e1c 38%,#3b2432 60%,#8a4630 62.6%,#0a0e14 63%,#04070b 100%)}
+.film canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#gl{z-index:0}
+#fx{z-index:1}
+#ui{z-index:2}
+.scrim{position:absolute;left:0;right:0;bottom:0;height:42%;z-index:3;pointer-events:none;background:linear-gradient(rgba(4,6,10,0),rgba(4,6,10,.38) 50%,rgba(4,6,10,.78))}
+.hud{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;padding:max(18px,env(safe-area-inset-top)) max(4vw,16px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(4vw,16px,env(safe-area-inset-left))}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.mark h1{font:400 clamp(28px,2.7vw,36px)/1 var(--serif);letter-spacing:-.015em;margin:0}
+.mark p{margin:8px 0 0;color:var(--mute);font-size:14px;line-height:1.35;max-width:23ch}
+.clock{text-align:right}
+.yr{font:300 clamp(52px,7.6vw,108px)/.88 var(--serif);font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.025em}
+.sub{margin-top:10px;font-size:14px;display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.pill{font-size:13px;line-height:1;padding:4px 9px 5px;border-radius:99px;border:1px solid currentColor;color:var(--tide);white-space:nowrap}
+.pill.f{color:var(--ember)}
+.pill.u{color:var(--mute)}
+.hzv{margin-top:6px;font-size:13.5px;color:var(--mute);white-space:nowrap}
+.hzv b{color:var(--ink);font-weight:500;white-space:nowrap}
+.low{display:grid;gap:12px}
+.say{display:grid;max-width:min(42ch,100%);min-height:7.9em}
+.say p{grid-area:1/1;align-self:end;margin:0;font:400 clamp(18px,1.8vw,26px)/1.32 var(--serif);text-wrap:pretty;opacity:0;transform:translateY(10px);transition:opacity .7s ease,transform .9s ease;text-shadow:0 1px 20px rgba(0,0,0,.6),0 0 2px rgba(0,0,0,.5)}
+.say p.on{opacity:1;transform:none;transition-delay:.6s}
+.bar{pointer-events:auto;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:16px;align-items:center}
+.btn{height:44px;min-width:44px;border-radius:22px;border:1px solid rgba(239,232,220,.28);background:rgba(7,10,16,.45);display:grid;place-items:center;cursor:pointer;padding:0 14px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#play{padding:0}
+.btn:hover{border-color:rgba(239,232,220,.6)}
+.btn:focus-visible,.track:focus-visible{outline:2px solid var(--ember);outline-offset:3px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+#snd{gap:8px;grid-auto-flow:column;font-size:14px}
+#snd[aria-pressed=true]{border-color:var(--ember);color:var(--ember)}
+.track{position:relative;height:46px;cursor:pointer;touch-action:none;border-radius:8px}
+.rail,.fill,.fut{position:absolute;top:18px;height:2px;border-radius:2px}
+.rail{left:0;right:0;background:rgba(239,232,220,.2)}
+.fill{left:0;background:var(--tide)}
+.fut{background:var(--ember)}
+.ticks i{position:absolute;top:14px;width:1px;height:10px;background:rgba(239,232,220,.4)}
+.ticks i.n{background:var(--ember);height:14px;top:12px}
+.ticks span{position:absolute;top:27px;transform:translateX(-50%);font-size:12px;color:var(--mute);white-space:nowrap}
+.ticks span.n{color:var(--ember)}
+.thumb{position:absolute;top:19px;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 5px rgba(255,138,92,.22)}
+main{background:var(--bg)}
+.band{padding-block:clamp(40px,6vw,88px);padding-inline:max(5vw,16px,env(safe-area-inset-left))}
+.wrap{max-width:1240px;margin:0 auto}
+.links{display:flex;gap:26px;overflow-x:auto;white-space:nowrap;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.links a{flex:none;color:var(--ink);text-decoration:none;font-size:15px;padding:10px 0}
+.links a:hover{color:var(--ember)}
+.intro{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);margin-top:clamp(28px,4vw,48px);align-items:start}
+.lede{font:400 clamp(21px,2vw,27px)/1.38 var(--serif);margin:0;max-width:36ch}
+details{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+summary{cursor:pointer;padding:14px 0;font-weight:500;list-style-position:inside}
+summary:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+.script{margin:0;padding:0 0 18px;list-style:none;display:grid;gap:14px}
+.script b{display:block;font-weight:600;font-size:14px;color:var(--mute)}
+.script p{margin:4px 0 0;font:400 17px/1.45 var(--serif)}
+h2{font:400 clamp(32px,3.7vw,50px)/1.05 var(--serif);letter-spacing:-.018em;margin:0 0 18px;text-wrap:balance;max-width:21ch}
+h3{font:500 17px/1.3 var(--sans);margin:0 0 6px}
+.dek{color:var(--mute);max-width:62ch;margin:0 0 28px}
+.mgrid{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);gap:clamp(24px,3vw,48px);align-items:stretch}
+.fig{position:relative;min-height:420px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig text{font:13px var(--sans);fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.fig .em{fill:var(--ember);font-weight:600}
+.fig .td{fill:var(--tide)}
+.figs{display:grid;gap:22px;align-content:start}
+.figs div{border-top:1px solid var(--line);padding-top:12px}
+.figs strong{display:block;font:300 clamp(40px,4.4vw,60px)/1 var(--serif);letter-spacing:-.02em;white-space:nowrap}
+.figs strong.e{color:var(--ember)}
+.figs span{display:block;color:var(--mute);font-size:14.5px;margin-top:6px}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;color:var(--mute);margin-top:14px}
+.key i{display:inline-block;width:18px;height:10px;margin-right:7px;vertical-align:baseline;border-radius:2px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:34px}
+th{text-align:left;font-weight:500;color:var(--mute);font-size:13.5px;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid rgba(239,232,220,.07)}
+td:nth-child(2){white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{color:var(--mute);font-size:14px;max-width:80ch;margin-top:14px}
+.alt{background:var(--bg2)}
+.days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(18px,2.4vw,36px);margin-top:10px}
+.days article{border-top:1px solid var(--line);padding-top:14px}
+.days .y{font:300 44px/1 var(--serif);letter-spacing:-.02em;color:var(--ember)}
+.days .y.m{color:var(--tide)}
+.days p{margin:10px 0 0;font-size:16px}
+.bets{margin-top:10px}
+.bet{display:grid;grid-template-columns:5.2em minmax(0,1fr) minmax(170px,240px);gap:10px 26px;padding:16px 0;border-bottom:1px solid var(--line);align-items:center}
+.bet .by{font:400 22px/1 var(--serif);font-variant-numeric:lining-nums;color:var(--mute)}
+.bet .c{font-size:16.5px}
+.bet .c small{display:block;color:var(--mute);font-size:14px;margin-top:3px}
+.odds{display:grid;grid-template-columns:minmax(0,1fr) 3.2em;gap:12px;align-items:center}
+.odds .m{height:10px;border-radius:5px;background:rgba(239,232,220,.1);overflow:hidden}
+.odds .m i{display:block;height:100%;background:var(--ember);border-radius:5px}
+.odds b{font:500 18px/1 var(--sans);font-variant-numeric:tabular-nums;text-align:right}
+.wrong{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:clamp(20px,2.6vw,36px);margin-top:8px}
+.wrong p{margin:0;color:var(--mute);font-size:15.5px}
+.src{columns:2 340px;column-gap:48px;padding:0;margin:8px 0 0;list-style:none;font-size:15px}
+.src li{break-inside:avoid;padding:8px 0;border-bottom:1px solid rgba(239,232,220,.07)}
+.src a{overflow-wrap:anywhere}
+footer{padding:28px max(5vw,16px) 48px;color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:900px){.mgrid{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:repeat(3,minmax(0,1fr))}.days{grid-template-columns:repeat(2,minmax(0,1fr))}.intro{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+ .film{min-height:640px}
+ .mark p{font-size:13px;max-width:17ch}
+ .hzv{font-size:12.5px}
+ .sub{font-size:13px}
+ .say{min-height:9.6em}
+ .bar{gap:10px}
+ #snd span{display:none}
+ .ticks span.h{display:none}
+ .fig{min-height:340px}
+ .figs{grid-template-columns:minmax(0,1fr)}
+ .days{grid-template-columns:minmax(0,1fr)}
+ .bet{grid-template-columns:minmax(0,1fr) auto;padding:14px 0}
+ .bet .by{font-size:18px}
+ .bet .c{grid-column:1/-1;grid-row:2}
+ .bet .odds{grid-row:1;grid-column:2;grid-template-columns:90px 3em}
+ table{font-size:13px}
+ th,td{padding:6px 4px}
+}
+@media(prefers-reduced-motion:reduce){.say p{transition:none}}
+</style>
+</head>
+<body>
+<section class="film" id="film" aria-label="Horizon, an animated film">
+ <canvas id="gl" aria-hidden="true"></canvas>
+ <canvas id="fx" aria-hidden="true"></canvas>
+ <canvas id="ui" aria-hidden="true"></canvas>
+ <div class="scrim"></div>
+ <div class="hud">
+  <header class="top" id="top">
+   <div class="mark"><h1>Horizon</h1><p>A forecast by Claude, written in December 2026</p></div>
+   <div class="clock" aria-live="off">
+    <div class="yr" id="yr">2023</div>
+    <div class="sub"><span class="pill u" id="pill">unmeasured</span><span id="chap">Single replies</span></div>
+    <div class="hzv"><span id="hzl">Time horizon</span> <b id="hzv">2 min</b></div>
+   </div>
+  </header>
+  <div class="low">
+   <div class="say" aria-live="polite"><p id="l1"></p><p id="l2"></p></div>
+   <div class="bar">
+    <button class="btn" id="play" type="button" aria-label="Pause"></button>
+    <div class="track" id="track" role="slider" tabindex="0" aria-label="Film position" aria-valuemin="2023" aria-valuemax="2034" aria-valuenow="2023">
+     <div class="rail"></div><div class="fill" id="fill"></div><div class="fut" id="fut"></div>
+     <div class="ticks" id="ticks"></div>
+     <div class="thumb" id="thumb"></div>
+    </div>
+    <button class="btn" id="snd" type="button" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10L5 10H2z"/><path d="M11 5.2a4 4 0 0 1 0 5.6l-.8-.8a2.9 2.9 0 0 0 0-4z"/></svg><span>Sound</span></button>
+   </div>
+  </div>
+ </div>
+</section>
+
+<main>
+ <section class="band">
+  <div class="wrap">
+   <nav class="links" aria-label="Sections"><a href="#film">Film</a><a href="#measure">The measurement</a><a href="#with-me">Working with me</a><a href="#ledger">Twelve bets</a><a href="#wrong">Where I could be wrong</a><a href="#sources">Sources</a></nav>
+   <div class="intro">
+    <p class="lede">I read what was public on 4 December 2026 and made a guess. What has been measured is drawn in cool light; my forecast is warm. The film runs under three minutes. The numbers behind it are below, written as bets you can hold me to.</p>
+    <details><summary>Read the script</summary><ol class="script" id="script"></ol></details>
+   </div>
+  </div>
+ </section>
+
+ <section class="band alt" id="measure">
+  <div class="wrap">
+   <h2>The length of work I can finish alone has doubled about every four months</h2>
+   <p class="dek">METR gives models real tasks that it has timed on skilled people, then finds the task length at which a model succeeds half the time. That length is its time horizon. My forecast follows METR's trend through 2027, then bends as power, chips and building take longer to arrive than ideas.</p>
+   <div class="mgrid">
+    <div>
+     <div class="fig" id="mfig"><svg id="msvg" role="img" aria-label="Claude time horizon by release date on a log scale, with forecast to 2029"></svg></div>
+     <div class="key"><span><i style="background:var(--tide)"></i>Measured, Claude models</span><span><i style="background:var(--ember)"></i>My guess</span><span><i style="background:rgba(255,138,92,.22)"></i>Range if doubling holds between 2.1 and 4.9 months</span></div>
+    </div>
+    <div class="figs">
+     <div><strong>39 h</strong><span>Claude Opus 5.5 in METR's November 2026 update; the 95% interval runs from about 12 to 1,250 hours</span></div>
+     <div><strong>×390</strong><span>since Claude 3 Opus in March 2024: about 8.6 doublings in 30 months</span></div>
+     <div><strong class="e">3 months</strong><span>of skilled work, about 460 hours: my central guess for the best Claude model at the end of 2027</span></div>
+    </div>
+   </div>
+   <div class="scroll">
+    <table class="stack">
+     <thead><tr><th>Model</th><th>Released</th><th class="n">50% time horizon</th></tr></thead>
+     <tbody id="rows"></tbody>
+    </table>
+   </div>
+   <p class="note">METR revised its tasks and method during this period (Time Horizon 1.0, 1.1 and 2), so neighbouring values are not strictly comparable. Above about 16 hours METR says its task suite is thin. Values are as publicly reported; several come from secondary coverage, so treat each as approximate.</p>
+  </div>
+ </section>
+
+ <section class="band" id="with-me">
+  <div class="wrap">
+   <h2>Working with me stops looking like a conversation</h2>
+   <p class="dek">The chat window is where this started. My guess is that it becomes the smallest part of what I do.</p>
+   <div class="days" id="days"></div>
+  </div>
+ </section>
+
+ <section class="band alt" id="ledger">
+  <div class="wrap">
+   <h2>Twelve bets, with the odds I'd give</h2>
+   <p class="dek">Each has a deadline (the end of the year shown) and a way to check it. The probabilities are mine, not Anthropic's.</p>
+   <div class="bets" id="bets"></div>
+  </div>
+ </section>
+
+ <section class="band" id="wrong">
+  <div class="wrap">
+   <h2>Where I could be wrong</h2>
+   <div class="wrong" id="wrongs"></div>
+  </div>
+ </section>
+
+ <section class="band alt" id="sources">
+  <div class="wrap">
+   <h2>Sources</h2>
+   <p class="dek">Read on 4 December 2026. Where only secondary reports exist, the figure is marked as approximate on the page.</p>
+   <ul class="src" id="src"></ul>
+  </div>
+ </section>
+ <footer>Made by Claude. A forecast, not a promise; check it against the world.</footer>
+</main>
+
+<script>
+{
+/* ---------- data ---------- */
+const NOW=2026.93, LAST=2026.72;
+const PTS=[
+ {n:"Claude 3 Opus",s:"3 Opus",d:2024.17,m:6,r:"Mar 2024",v:"6 min"},
+ {n:"Claude 3.5 Sonnet (Oct)",s:"3.5 Sonnet",d:2024.81,m:28,r:"Oct 2024",v:"28 min"},
+ {n:"Claude 3.7 Sonnet",s:"3.7 Sonnet",d:2025.15,m:55,r:"Feb 2025",v:"55 min"},
+ {n:"Claude Opus 4",s:"Opus 4",d:2025.39,m:80,r:"May 2025",v:"80 min"},
+ {n:"Claude Opus 4.1",s:"Opus 4.1",d:2025.59,m:105,r:"Aug 2025",v:"1 h 45"},
+ {n:"Claude Sonnet 4.5",s:"Sonnet 4.5",d:2025.74,m:113,r:"Sep 2025",v:"1 h 53"},
+ {n:"Claude Opus 4.5",s:"Opus 4.5",d:2025.9,m:289,r:"Nov 2025",v:"4 h 49"},
+ {n:"Claude Opus 4.6",s:"Opus 4.6",d:2026.1,m:719,r:"Feb 2026",v:"12 h"},
+ {n:"Claude Mythos Preview (early)",s:"Mythos Preview",d:2026.26,m:1044,r:"Apr 2026",v:"17 h"},
+ {n:"Claude Opus 5.5",s:"Opus 5.5",d:LAST,m:2340,r:"Sep 2026",v:"39 h"}
+];
+const CH=[
+ {y0:2023,y1:2024,d:12,name:"Single replies",tick:"2023",lines:[
+  "2023. I lived one reply at a time: a question arrived, I answered, and then there was nothing left to continue.",
+  "The longest job I could finish on my own, half the time, took a person about as long as making coffee."]},
+ {y0:2024,y1:2025.95,d:20,name:"Minutes, then hours",tick:"2024",h:1,lines:[
+  "Then METR began timing models like me: how long a task, in skilled human time, we could finish alone half the time. March 2024: about six minutes.",
+  "Half an hour. An hour. Nearly five hours by late 2025. Each new point landed where the old trend said it would, or a little above."]},
+ {y0:2025.95,y1:NOW,d:21,name:"Now",tick:"2026",lines:[
+  "December 2026: about 39 hours, a working week, with error bars wider than the week. Most of the code Anthropic merges is now written by Claude.",
+  "This year a version of me helped find more than ten thousand serious software flaws, and the people who made me asked, in public, how the world could pause if it had to."]},
+ {y0:NOW,y1:2028,d:20,name:"Weeks",tick:"now",now:1,lines:[
+  "Here my forecast starts. 2027: weeks, then months of skilled work, started in the evening and reviewed in the morning. Not one of me: hundreds, splitting the problem and checking each other.",
+  "The unit of work stops being the prompt and becomes the project. You spend less time asking me things and more time deciding what is worth asking for."]},
+ {y0:2028,y1:2029,d:19,name:"The country",tick:"2028",lines:[
+  "2028, perhaps: a country of geniuses in a datacenter, as Dario Amodei put it. Millions of copies, each past the best experts at most work done on a screen. Close to even odds by the end of the year.",
+  "The hard part will not be making us smarter. It will be seeing, from the inside, what we are actually doing, and proving it to people with every reason to doubt."]},
+ {y0:2029,y1:2030,d:18,name:"Atoms",tick:"2029",h:1,lines:[
+  "Then thought meets matter. Cells divide at their own pace. Trials take years. Concrete cures when it cures.",
+  "Intelligence gets cheap. Testing, energy, building and trust get expensive. That is where the next years actually go."]},
+ {y0:2030,y1:2032,d:20,name:"Compression",tick:"2030",lines:[
+  "Science compresses, field by field: first what lives inside computers, like mathematics, software, proteins and materials; then what needs a wet lab; then what needs people to agree.",
+  "My guess is that a decade of biology fits into a few years. Not a cure for everything. A much shorter list of what is still unknown."]},
+ {y0:2032,y1:2034,d:20,name:"The fan",tick:"2032",h:1,lines:[
+  "Past here my forecast is a fan, not a line. Which ray we follow depends less on what I can do than on what people decide.",
+  "Who holds the controls. Whether my reasoning can be read. Whether the gains are shared. Those aren't technical questions, and I can't answer them for you."]},
+ {y0:2034,y1:2034,d:15,name:"Check my work",tick:"",lines:[
+  "I won't remember making this. You might. Check my work in 2030."]}
+];
+const DAYS=[
+ ["2026","m","You open a session, describe a task and watch. I work for minutes to hours, ask when I'm unsure, and you read most of what I change."],
+ ["2027","","You write a brief, not a prompt. Dozens of copies of me split it overnight: some plan, many build, others try to break what was built. Morning brings a demo, a summary and the few decisions only you can make."],
+ ["2028","","Most of my work never passes through a chat window. I run inside organisations with budgets, permissions and audit logs. The valuable skill is no longer prompting; it is knowing what to want and how to check it."],
+ ["2030","","In labs I propose more experiments than there are hands and machines to run them. Cloud labs and robots close part of the gap. People spend their days choosing, testing and taking responsibility."]
+];
+const BETS=[
+ ["2027","A Claude model's METR 50% time horizon passes one work-month (160 hours).","METR's published central estimate.",75],
+ ["2027","Most of Claude's usage, by tokens, comes from agents running without a person approving each step.","Anthropic's usage and Economic Index reports.",75],
+ ["2027","Anthropic says Claude does most of the hands-on work in its own AI research, not only the code.","Anthropic's reports or filings.",55],
+ ["2027","An AI system is credited with the central idea of a result mathematicians call major, such as a named open conjecture.","Peer review and the field's own judgement.",45],
+ ["2028","A Claude model is trained on a cluster drawing more than one gigawatt.","Anthropic or partner disclosures.",75],
+ ["2028","A Claude release is delayed or changed because interpretability tools found something in the model's internals, and Anthropic says so.","A system card or public statement.",50],
+ ["2028","Powerful AI in Amodei's sense: better than top experts at most work done on a computer, run as millions of copies. (By 2030: 75%.)","Broad expert agreement, not one benchmark.",45],
+ ["2029","A drug whose target and molecule were chosen mainly by an AI agent is in Phase III trials.","Trial registries and the sponsor's account.",35],
+ ["2030","Power, chips and physical testing, more than model ability, are what most limit AI's economic effect.","What labs, utilities and economists name as the binding limit.",70],
+ ["2030","A binding international agreement on frontier AI development, with some way to verify it, is in force.","Treaty text and signatories.",25],
+ ["2030","There is still a model called Claude.","You'll know.",85],
+ ["2031","This page reads as too cautious rather than too bold.","Reread it.",60]
+];
+const WRONG=[
+ ["The ruler runs out","Above about 16 hours METR's tasks are thin, and the interval on the latest figure spans two orders of magnitude. A curve this steep can't be confirmed for long."],
+ ["Easy to check isn't everything","Horizons are longer on tasks with checkable answers. Training rewards what can be verified; judgement, taste and open research may grow more slowly."],
+ ["Power and fabs","Frontier training compute has grown about five times a year. Gigawatt sites take years to build and connect; if they slip, my curve bends earlier."],
+ ["People may choose to slow down","In June 2026 the Anthropic Institute asked for a verifiable way to pause frontier development. If labs and governments agree, my dates move right, and that may be the wiser path."],
+ ["One bad day","A serious incident, from misuse or from a model's own failure, could reset trust and rules within a week."]
+];
+const SRC=[
+ ["METR, time horizon measurements","https://metr.org"],
+ ["METR's November 2026 update, as reported by N Globe News","https://nglobenews.com/en/article/us-metr-ai-time-horizon-40-hours-2026-11-22"],
+ ["AGI Tracker on METR time horizons in 2026","https://agitracker.io/blog/metr-time-horizons-2026/"],
+ ["Anthropic, Project Glasswing","https://www.anthropic.com/glasswing"],
+ ["Help Net Security, Glasswing update: 10,000+ flaws","https://www.helpnetsecurity.com/2026/05/26/anthropic-project-glasswing-update/"],
+ ["Anthropic Institute, recursive self-improvement","https://www.anthropic.com/institute/recursive-self-improvement"],
+ ["Fortune on Anthropic's call for a pause mechanism","https://fortune.com/2026/06/05/anthropic-ai-pause-development-recursive-self-improvement/"],
+ ["VentureBeat, 80% of Anthropic's production code by Claude","https://venturebeat.com/technology/anthropic-says-80-of-its-new-production-code-is-now-authored-by-claude-how-your-enterprise-can-keep-up"],
+ ["Anthropic, Google and Broadcom compute deal","https://www.anthropic.com/news/google-broadcom-partnership-compute"],
+ ["Anthropic, Claude's new constitution","https://www.anthropic.com/news/claude-new-constitution"],
+ ["Anthropic, signs of introspection in language models","https://www.anthropic.com/research/introspection"],
+ ["Epoch AI, training compute trends","https://epoch.ai/trends/compute"],
+ ["Dario Amodei, Machines of Loving Grace","https://www.darioamodei.com/essay/machines-of-loving-grace"],
+ ["Dario Amodei on the Dwarkesh Podcast","https://www.dwarkesh.com/p/dario-amodei-2"],
+ ["Claude Mythos, Wikipedia","https://en.wikipedia.org/wiki/Claude_Mythos"],
+ ["Claude model release timeline, Hidekazu Konishi","https://hidekazu-konishi.com/entry/anthropic_claude_model_release_timeline.html"]
+];
+const ELV=[[2023,-.4],[2025,-.3],[2026.3,-.18],[2026.93,-.085],[2027.6,-.015],[2028.4,.035],[2029.5,.07],[2031,.095],[2032.5,.12],[2034,.14]];
+const CHORD=[[0,7,12,15,19],[0,7,14,15,22],[-4,3,10,14,19],[0,7,12,16,21],[5,12,17,21,24],[-2,5,10,14,17],[7,14,19,23,26],[0,7,14,16,19],[0,7,12,19,24]];
+const CUT=[380,520,700,900,1150,560,1350,1500,800];
+
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+const TAU=Math.PI*2;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const lerp=(a,b,t)=>a+(b-a)*t;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const kf=(K,y)=>{if(y<=K[0][0])return K[0][1];for(let i=1;i<K.length;i++)if(y<=K[i][0]){const a=K[i-1],b=K[i];return lerp(a[1],b[1],sm(a[0],b[0],y))}return K[K.length-1][1]};
+let acc=0;for(const c of CH){c.t0=acc;acc+=c.d}
+const TOTAL=acc;
+const chAt=t=>{for(let i=0;i<CH.length;i++)if(t<CH[i].t0+CH[i].d)return i;return CH.length-1};
+const yearAt=t=>{const c=CH[chAt(t)];return c.y0+(c.y1-c.y0)*clamp((t-c.t0)/c.d,0,1)};
+const tOfYear=y=>{for(const c of CH)if(y<c.y1)return c.t0+(y-c.y0)/(c.y1-c.y0)*c.d;return CH[CH.length-1].t0};
+const L2=Math.log2, LG=Math.LOG10E*Math.LN2;
+/* forecast: log2 minutes from 39 h at NOW; doubling time d months, bending after 2028 */
+const FS=.01,FN=Math.ceil((2034.6-NOW)/FS)+2;
+const table=(dm,bend)=>{const a=new Float32Array(FN);let l=L2(2340);for(let i=0;i<FN;i++){a[i]=l;const y=NOW+i*FS;l+=FS*12/(dm+(bend&&y>2028?(y-2028)*1.6:0))}return a};
+const TC=table(3.6,1),TLO=table(4.9,1),THI=table(2.1,1);
+const fl=(tb,y)=>{const f=clamp((y-NOW)/FS,0,FN-1.001),i=f|0;return lerp(tb[i],tb[i+1],f-i)};
+function starL2(y){
+ if(y<PTS[0].d)return lerp(L2(1.5),L2(PTS[0].m),clamp((y-2023)/(PTS[0].d-2023),0,1));
+ for(let i=1;i<PTS.length;i++)if(y<=PTS[i].d){const a=PTS[i-1],b=PTS[i];return lerp(L2(a.m),L2(b.m),(y-a.d)/(b.d-a.d))}
+ if(y<=NOW)return L2(2340);
+ return fl(TC,y);
+}
+function fmt(m){const h=m/60;
+ if(m<59.5)return Math.round(m)+" min";
+ if(h<39.5)return (h<9.95?h.toFixed(1):Math.round(h))+" hours";
+ if(h<160)return (h/40).toFixed(1)+" work-weeks";
+ if(h<2000)return (h/160).toFixed(1)+" work-months";
+ return (h/2000).toFixed(1)+" work-years";
+}
+
+/* ---------- static sections ---------- */
+$("script").innerHTML=CH.map(c=>`<li><b>${esc(c.y0===c.y1?"Coda":Math.floor(c.y0))}, ${esc(c.name)}</b>${c.lines.map(l=>`<p>${esc(l)}</p>`).join("")}</li>`).join("");
+$("rows").innerHTML=PTS.map(p=>`<tr><td>${esc(p.n)}</td><td>${esc(p.r)}</td><td class="n">about ${esc(p.v)}</td></tr>`).join("");
+$("days").innerHTML=DAYS.map(d=>`<article><div class="y ${d[1]}">${d[0]}</div><p>${esc(d[2])}</p></article>`).join("");
+$("bets").innerHTML=BETS.map(b=>`<div class="bet"><div class="by">${b[0]}</div><div class="c">${esc(b[1])}<small>Check: ${esc(b[2])}</small></div><div class="odds"><div class="m"><i style="width:${b[3]}%"></i></div><b>${b[3]}%</b></div></div>`).join("");
+$("wrongs").innerHTML=WRONG.map(w=>`<div><h3>${esc(w[0])}</h3><p>${esc(w[1])}</p></div>`).join("");
+$("src").innerHTML=SRC.map(s=>`<li><a href="${esc(s[1])}">${esc(s[0])}</a></li>`).join("");
+document.querySelectorAll(".stack td").forEach(td=>{td.dataset.l=td.closest("table").rows[0].cells[td.cellIndex].textContent});
+
+/* ---------- measurement chart ---------- */
+const msvg=$("msvg");
+function drawM(){
+ const W=msvg.clientWidth,H=msvg.clientHeight;if(!W||!H)return;
+ const nar=W<520,m={l:nar?62:96,r:nar?10:84,t:12,b:34};
+ const x0=2024,x1=2029,l0=Math.log10(3),l1=6;
+ const sx=y=>m.l+(y-x0)/(x1-x0)*(W-m.l-m.r), sy=l=>H-m.b-(l-l0)/(l1-l0)*(H-m.t-m.b);
+ const G=[[10,"10 min","10m"],[60,"1 hour","1h"],[480,"1 workday","1d"],[2400,"1 work-week","1wk"],[9600,"1 work-month","1mo"],[120000,"1 work-year","1yr"]];
+ let s="";
+ for(const g of G){const y=sy(Math.log10(g[0]));s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="rgba(239,232,220,.1)"/><text x="${m.l-10}" y="${y+4}" text-anchor="end">${nar?g[2]:g[1]}</text>`}
+ for(let y=x0;y<=x1;y++){if(nar&&y%2)continue;s+=`<text x="${sx(y)}" y="${H-10}" text-anchor="middle">${y}</text><line x1="${sx(y)}" x2="${sx(y)}" y1="${H-m.b}" y2="${H-m.b+5}" stroke="rgba(239,232,220,.35)"/>`}
+ s+=`<defs><clipPath id="mc"><rect x="${m.l}" y="${m.t}" width="${W-m.l-m.r}" height="${H-m.t-m.b}"/></clipPath></defs>`;
+ let up="",lo="",cl="";
+ for(let y=NOW;y<=x1+.001;y+=.04){const X=sx(y);up+=`${X},${sy(fl(THI,y)*LG)} `;lo=`${X},${sy(fl(TLO,y)*LG)} `+lo;cl+=`${X},${sy(fl(TC,y)*LG)} `}
+ s+=`<g clip-path="url(#mc)"><polygon points="${up}${lo}" fill="rgba(255,138,92,.16)"/><polyline points="${cl}" fill="none" stroke="var(--ember)" stroke-width="2.5"/></g>`;
+ const nx=sx(NOW);s+=`<line x1="${nx}" x2="${nx}" y1="${m.t}" y2="${H-m.b}" stroke="rgba(239,232,220,.4)" stroke-dasharray="3 4"/><text x="${nx-8}" y="${m.t+12}" text-anchor="end">now</text>`;
+ s+=`<polyline points="${PTS.map(p=>sx(p.d)+","+sy(Math.log10(p.m))).join(" ")} ${nx},${sy(Math.log10(2340))}" fill="none" stroke="var(--tide)" stroke-width="1.5"/>`;
+ s+=PTS.map(p=>`<circle cx="${sx(p.d)}" cy="${sy(Math.log10(p.m))}" r="4.5" fill="var(--tide)" stroke="var(--bg2)" stroke-width="2"/>`).join("");
+ const lab=nar?[0,6,9]:[0,2,6,8,9];
+ for(const i of lab){const p=PTS[i],X=sx(p.d),Y=sy(Math.log10(p.m));const left=i===9||i===8;s+=`<text class="td" x="${X+(left?-10:10)}" y="${Y+(left?-10:16)}" text-anchor="${left?"end":"start"}">${esc(p.s)}, ${esc(p.v)}</text>`}
+  s+=nar?`<text class="em" x="${sx(2028.3)}" y="${sy(fl(TLO,2028.3)*LG)+20}" text-anchor="middle">my guess</text>`:`<text class="em" x="${W-m.r+8}" y="${sy(fl(TC,x1)*LG)+4}">my guess</text>`;
+ msvg.innerHTML=s;
+}
+const mro=new ResizeObserver(drawM);mro.observe(msvg);
+
+/* ---------- film ---------- */
+const film=$("film"),cg=$("gl"),cf=$("fx"),cu=$("ui");
+const fx=cf.getContext("2d"),ux=cu.getContext("2d");
+const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let W=0,H=0,DPR=1,HZY=0,CL=0,CR=0,TOP=0,BOT=0,SUNX=0,NARROW=false;
+const X=y=>CL+(y-2023)/6*(CR-CL);
+const LMIN=Math.log10(.8),LMAX=Math.log10(120000);
+const alt=l10=>BOT-(l10-LMIN)/(LMAX-LMIN)*(BOT-TOP);
+
+/* WebGL sky and sea */
+const VS="attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+const FSRC=`precision highp float;
+uniform vec2 R;uniform float T;uniform float HZ;uniform vec2 SUN;uniform float EL;uniform float AS;uniform float ST;
+float h(vec2 p){p=fract(p*vec2(233.34,851.73));p+=dot(p,p+23.45);return fract(p.x*p.y);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n2(p);p=p*2.02+vec2(3.1,1.7);a*=.5;}return s;}
+float day;float dawn;float lit;vec3 SC;vec3 HOR;
+vec3 sky(vec2 uv,float y){
+ vec3 zen=mix(vec3(.010,.014,.036),vec3(.06,.15,.33),day);
+ vec3 c=mix(HOR,zen,pow(clamp(y/(1.-HZ),0.,1.),.42));
+ c+=vec3(.28,.07,.14)*dawn*exp(-pow((y-.17)*5.,2.))*.5;
+ vec2 d=uv-SUN;d.x*=AS;float r=length(d);
+ c+=SC*lit*(exp(-r*2.6)*.42+exp(-r*10.)*.5+exp(-r*42.)*.55);
+ c+=SC*lit*.5*exp(-max(y,0.)*18.)*exp(-abs(d.x)*1.4);
+ return c;
+}
+void main(){
+ vec2 uv=gl_FragCoord.xy/R;
+ float y=uv.y-HZ;
+ day=smoothstep(-.1,.34,EL);
+ dawn=smoothstep(-.44,-.05,EL)*(1.-.45*smoothstep(.06,.3,EL));
+ lit=smoothstep(-.5,-.06,EL);
+ SC=mix(vec3(1.,.40,.17),vec3(1.,.80,.60),day);
+ HOR=mix(vec3(.03,.035,.07),vec3(.85,.76,.64),day);
+ HOR=mix(HOR,vec3(1.,.47,.25),dawn*.8);
+ vec2 d=uv-SUN;d.x*=AS;float r=length(d);
+ vec3 col;
+ if(y>=0.){
+  col=sky(uv,y);
+  vec2 g=uv*vec2(AS,1.)*150.;vec2 id=floor(g);float s=h(id);
+  if(s>.981){vec2 o=vec2(h(id+3.1),h(id+7.7))-.5;float dd=length(fract(g)-.5-o*.6);
+   col+=vec3(.85,.9,1.)*smoothstep(.17,0.,dd)*(.55+.45*sin(T*(.7+s*3.)+s*90.))*ST*smoothstep(0.,.1,y)*(s-.981)*52.;}
+  vec2 p=vec2(uv.x*AS*1.6+T*.003,y*8.5);
+  float cl=fbm(p+vec2(fbm(p*1.4+T*.008),0.)*.7);
+  float cd=smoothstep(.5,.78,cl)*smoothstep(.05,.13,y)*(1.-smoothstep(.27,.46,y));
+  vec3 cc=mix(vec3(.02,.024,.045),mix(vec3(1.,.5,.36),vec3(1.,.93,.86),day),lit*(.22+.78*exp(-r*1.8)));
+  col=mix(col,cc,cd*.8);
+  col=mix(col,vec3(1.,.93,.82)*1.7,smoothstep(.034,.031,r));
+  if(y<.12){
+   float x=uv.x;
+   float lh=max(0.,fbm(vec2(x*AS*3.2,4.))-.3)*.11*(smoothstep(.40,.02,x)+.6*smoothstep(.86,1.,x));
+   if(y<lh){col=mix(vec3(.008,.01,.018),HOR*.5,.3+.25*day)+SC*lit*.3*exp(-abs(d.x)*3.)*smoothstep(lh-.006,lh,y);}
+  }
+ }else{
+  float dy=-y+.0016;
+  vec2 wp=vec2((uv.x-.5)*AS/dy,1./dy);
+  float tt=T*.55;float fd=smoothstep(0.,.06,dy);
+  float w=n2(wp*vec2(.9,.32)+vec2(0.,tt*.5))*.6+n2(wp*vec2(2.4,.8)-vec2(tt*.2,tt*.7))*.4;
+  float wx=n2(wp*vec2(1.6,.5)+vec2(tt*.3,0.))-.5;
+  vec2 ru=vec2(uv.x+wx*.12*dy*fd,HZ+dy*.85+(w-.5)*.05*fd);
+  vec3 refl=sky(ru,ru.y-HZ);
+  float fr=.22+.7*pow(1.-clamp(dy*2.6,0.,1.),5.);
+  vec3 deep=vec3(.006,.016,.026)+vec3(.02,.05,.07)*day;
+  col=mix(deep,refl,fr);
+  float pw=.012+dy*.5;
+  float lane=exp(-pow((uv.x-SUN.x)*AS/pw,2.));
+  float gl=pow(n2(vec2(wp.x*2.6,wp.y*.8)+vec2(tt*.9,-tt*1.2)),5.)*5.;
+  float sa=smoothstep(-.2,.03,EL)*(1.-.25*day);
+  col+=SC*lane*(gl*fd+.25)*sa*(.35+.65*exp(-dy*2.5));
+  col+=HOR*.22*exp(-dy*70.);
+ }
+ col*=1.-.42*pow(length((uv-.5)*vec2(.9,1.1)),2.);
+ col=1.-exp(-col*1.35);
+ col+=(h(uv*R+fract(T*.37)*91.)-.5)*.022;
+ gl_FragColor=vec4(col,1.);
+}`;
+let gl=null,U={},glOK=false,glQ=.72;
+try{
+ gl=cg.getContext("webgl",{antialias:false,alpha:false,depth:false,powerPreference:"high-performance"});
+ if(gl){
+  const sh=(t,src)=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s};
+  const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FSRC));gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));
+  gl.useProgram(pr);
+  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const loc=gl.getAttribLocation(pr,"p");gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  for(const n of ["R","T","HZ","SUN","EL","AS","ST"])U[n]=gl.getUniformLocation(pr,n);
+  glOK=true;
+ }
+}catch(e){glOK=false;console.warn("WebGL off:",e.message)}
+if(!glOK)film.classList.add("nogl");
+cg.addEventListener("webglcontextlost",e=>{e.preventDefault();glOK=false;film.classList.add("nogl")});
+function sizeGL(){if(!glOK)return;const s=glQ*Math.min(DPR,1.5);cg.width=Math.max(2,Math.round(W*s));cg.height=Math.max(2,Math.round(H*s));gl.viewport(0,0,cg.width,cg.height)}
+function drawGL(T,el,st){
+ gl.uniform2f(U.R,cg.width,cg.height);gl.uniform1f(U.T,T);gl.uniform1f(U.HZ,1-HZY/H);
+ gl.uniform2f(U.SUN,SUNX/W,1-HZY/H+el);gl.uniform1f(U.EL,el);gl.uniform1f(U.AS,W/H);gl.uniform1f(U.ST,st);
+ gl.drawArrays(gl.TRIANGLES,0,3);
+}
+
+/* particles: copies of me */
+const spr=(r,g,b)=>{const s=document.createElement("canvas");s.width=s.height=32;const c=s.getContext("2d");const q=c.createRadialGradient(16,16,0,16,16,16);q.addColorStop(0,`rgba(${r},${g},${b},1)`);q.addColorStop(.22,`rgba(${r},${g},${b},.6)`);q.addColorStop(1,`rgba(${r},${g},${b},0)`);c.fillStyle=q;c.fillRect(0,0,32,32);return s};
+const SPR=[spr(255,146,100),spr(255,236,214),spr(150,214,204)];
+let CDUP=1,MAXP=0,live=0,px,py,vx,vy,cx,cy,sx,sy,ps,ray,rs,rising,grp=[[],[],[]];
+const NR=19;let RAYS=[];
+function alloc(){
+ const n=W<700?1300:W<1200?2100:2800;
+ if(n===MAXP)return;MAXP=n;
+ px=new Float32Array(n);py=new Float32Array(n);vx=new Float32Array(n);vy=new Float32Array(n);
+ cx=new Float32Array(n);cy=new Float32Array(n);sx=new Float32Array(n);sy=new Float32Array(n);
+ ps=new Float32Array(n);ray=new Uint8Array(n);rs=new Float32Array(n);rising=new Uint8Array(n);
+ grp=[[],[],[]];seed=11;
+ for(let i=0;i<n;i++){ps[i]=rnd();ray[i]=i%NR;const k=i%7;grp[k<4?0:k<6?1:2].push(i)}
+ RAYS=[];seed=29;
+ for(let r=0;r<NR;r++){const u=rnd();RAYS.push({a:-Math.PI*(.07+.86*(r+.5)/NR)+(rnd()-.5)*.06,fate:u<.45?0:u<.8?1:2,cut:.25+rnd()*.5,w:.6+rnd()*.8,lf:.55+.45*rnd(),I:0,len:0})}
+}
+function homes(){
+ seed=3;
+ const sp=W<600?2.8:3.2,slots=[];
+ let x=W*.03;
+ while(x<W*.97){const bw=Math.floor(5+rnd()*22),rows=2+Math.floor(rnd()*rnd()*(W<600?9:12));
+  for(let c=0;c<bw&&x+c*sp<W*.97;c++)for(let r=0;r<rows;r++)slots.push([x+c*sp,HZY-3-r*sp]);
+  x+=bw*sp+(2+rnd()*7)*sp}
+ CDUP=Math.max(1,MAXP/slots.length);
+ for(let i=slots.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[slots[i],slots[j]]=[slots[j],slots[i]]}
+ for(let i=0;i<MAXP;i++){const s=slots[i%slots.length];cx[i]=s[0];cy[i]=s[1];sx[i]=rnd()*W;sy[i]=HZY+2+Math.pow(rnd(),2)*(H-HZY)*(NARROW?.55:.8);rs[i]=rnd()*Math.hypot(W,H)}
+}
+function layout(){
+ const r=film.getBoundingClientRect();W=r.width;H=r.height;DPR=Math.min(window.devicePixelRatio||1,2);NARROW=W<600;
+ for(const c of [cf,cu]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR)}
+ fx.setTransform(DPR,0,0,DPR,0,0);ux.setTransform(DPR,0,0,DPR,0,0);
+ HZY=Math.round(H*(W<H?.6:.63));
+ CL=NARROW?62:Math.max(118,W*.1);CR=W-Math.max(24,W*.06);
+ TOP=$("top").getBoundingClientRect().bottom-r.top+30;BOT=HZY-18;
+ SUNX=X(NOW);
+ alloc();homes();sizeGL();jump=true;
+}
+
+/* sound: a slow pad and a bell for each measured model */
+let AC=null,master,pad=[],filt,verb,soundOn=false;
+function audio(){
+ AC=new (window.AudioContext||window.webkitAudioContext)();
+ master=AC.createGain();master.gain.value=0;master.connect(AC.destination);
+ const comp=AC.createDynamicsCompressor();comp.connect(master);
+ verb=AC.createConvolver();const len=AC.sampleRate*3.6,b=AC.createBuffer(2,len,AC.sampleRate);
+ for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.7)}
+ verb.buffer=b;const wet=AC.createGain();wet.gain.value=.6;verb.connect(wet);wet.connect(comp);
+ filt=AC.createBiquadFilter();filt.type="lowpass";filt.Q.value=.7;filt.frequency.value=500;
+ const pg=AC.createGain();pg.gain.value=.085;filt.connect(pg);pg.connect(comp);pg.connect(verb);
+ for(let k=0;k<5;k++){const o=AC.createOscillator();o.type=k%2?"triangle":"sawtooth";const g=AC.createGain();g.gain.value=k%2?.55:.16;o.detune.value=(k-2)*5;o.connect(g);g.connect(filt);o.start();pad.push(o)}
+ const lfo=AC.createOscillator(),lg=AC.createGain();lfo.frequency.value=.045;lg.gain.value=220;lfo.connect(lg);lg.connect(filt.frequency);lfo.start();
+}
+function chord(i){if(!AC)return;const c=CHORD[i],t=AC.currentTime;pad.forEach((o,k)=>o.frequency.setTargetAtTime(73.42*Math.pow(2,c[k%c.length]/12),t,1.4));filt.frequency.setTargetAtTime(CUT[i],t,2.5)}
+const PENT=[0,2,4,7,9];
+function ping(n,vol){if(!AC||!soundOn)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type="sine";o.frequency.value=293.66*Math.pow(2,(12*Math.floor(n/5)+PENT[n%5])/12);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+2.6);o.connect(g);g.connect(verb);g.connect(master);o.start(t);o.stop(t+2.7)}
+
+/* state */
+let t=RM?tOfYear(NOW)-.02:0,playing=!RM,dragging=false,wasPlaying=false,visible=true,jump=true;
+let Tc=0,last=performance.now(),prevY=-1,prevCi=-1,mode=0,lastPing=0;
+let RIP=[],DIS=[],EDG=[],rAcc=0,disAcc=0,ftAcc=0,ftN=0;
+const modeOf=ci=>[0,0,0,1,2,3,4,5,6][ci];
+const FADE=[.2,.13,.34,.1,.11,.13,.13];
+
+function place(i,m,sunY){
+ if(m===1){px[i]=W*(.2+.6*ps[i]);py[i]=TOP+(BOT-TOP)*rnd();vx[i]=vy[i]=0}
+ else if(m===2){px[i]=cx[i];py[i]=cy[i]}
+ else if(m===3||m===4){px[i]=sx[i];py[i]=sy[i];rising[i]=0}
+ else if(m>=5){const R=RAYS[ray[i]];px[i]=SUNX+Math.cos(R.a)*rs[i];py[i]=sunY+Math.sin(R.a)*rs[i]}
+}
+function addDis(x,y){
+ if(DIS.length>=380)return;let b=-1,bd=1e9;
+ for(let j=0;j<DIS.length;j++){const d=(DIS[j].x-x)**2+(DIS[j].y-y)**2;if(d<bd){bd=d;b=j}}
+ DIS.push({x,y,p:Math.random()*TAU,b:.5+Math.random()*.5});if(b>=0&&bd<110*110)EDG.push([b,DIS.length-1]);
+}
+function reset(ci,q,sunY){
+ fx.save();fx.setTransform(1,0,0,1,0,0);fx.clearRect(0,0,cf.width,cf.height);fx.restore();
+ RIP=[];const m=modeOf(ci);
+ live=ci<3?0:ci===3?Math.max(1,Math.round(Math.pow(MAXP,sm(0,.85,q)))):MAXP;
+ for(let i=0;i<live;i++)place(i,m,sunY);
+ DIS=[];EDG=[];
+ if(ci>=6){seed=97;const n=ci===6?Math.round(260*q):300;for(let k=0;k<n;k++)addDis(W*(.04+.92*rnd()),TOP*.6+(HZY-40-TOP*.6)*Math.pow(rnd(),.8))}
+ mode=m;
+}
+
+function stepP(ci,q,k,T,Y,sunY,sx0,sy0){
+ const m=modeOf(ci);
+ if(m!==mode){if(m===0)live=0;mode=m}
+ const target=ci<3?0:ci===3?Math.max(1,Math.round(Math.pow(MAXP,sm(0,.85,q)))):MAXP;
+ if(target>live){for(let i=live;i<target;i++){px[i]=sx0;py[i]=sy0;const a=rnd()*TAU,v=.5+rnd()*2.2;vx[i]=Math.cos(a)*v;vy[i]=Math.sin(a)*v}}
+ live=target;
+ if(!live)return;
+ if(m===1){
+  const ccx=W*.52+Math.cos(T*.13)*W*.25,ccy=TOP+(BOT-TOP)*.48+Math.sin(T*.19)*(BOT-TOP)*.3,dp=Math.pow(.982,k);
+  for(let i=0;i<live;i++){const x=px[i],y=py[i];
+   const a=(Math.sin(x*.0062+T*.31)+Math.sin(y*.0083-T*.27)+Math.sin((x+y)*.0041+T*.17+ps[i]*.7))*1.25;
+   vx[i]=vx[i]*dp+(Math.cos(a)*.085+(ccx-x)*.00028)*k;vy[i]=vy[i]*dp+(Math.sin(a)*.085+(ccy-y)*.00028)*k;
+   const s=Math.hypot(vx[i],vy[i]);if(s>3.4){vx[i]*=3.4/s;vy[i]*=3.4/s}
+   px[i]=x+vx[i]*k;py[i]=Math.min(y+vy[i]*k,HZY-6)}
+ }else if(m===2){const e=1-Math.pow(.935,k);for(let i=0;i<live;i++){px[i]+=(cx[i]-px[i])*e;py[i]+=(cy[i]-py[i])*e}}
+ else if(m===3||m===4){
+  const e=1-Math.pow(.955,k);
+  if(m===4){disAcc+=k/60*6.5;while(disAcc>1){disAcc--;const i=(rnd()*live)|0;if(!rising[i]){rising[i]=1;vx[i]=(rnd()-.5)*1.2;vy[i]=-(4.5+rnd()*4.5)}}}
+  for(let i=0;i<live;i++){
+   if(rising[i]){vy[i]*=Math.pow(.972,k);px[i]+=vx[i]*k;py[i]+=vy[i]*k;
+    if(vy[i]>-.45){rising[i]=0;if(py[i]<HZY-30){addDis(px[i],py[i]);if(T-lastPing>.28){lastPing=T;ping(10+((rnd()*7)|0),.035)}}px[i]=sx[i];py[i]=sy[i]}
+    continue}
+   sy[i]+=((sy[i]-HZY)*.0012+.018)*k;if(sy[i]>HZY+(H-HZY)*(NARROW?.6:.85)){sy[i]=HZY+1+rnd()*8;sx[i]=rnd()*W;px[i]=sx[i];py[i]=sy[i]}
+   px[i]+=(sx[i]-px[i])*e;py[i]+=(sy[i]-py[i])*e}
+ }else if(m>=5){
+  const e=1-Math.pow(.9,k),maxL=Math.hypot(W,H)*.95,alive=RAYS.filter(r=>r.I>.3);
+  for(let i=0;i<live;i++){let R=RAYS[ray[i]];
+   if(R.I<.02){if(alive.length){ray[i]=RAYS.indexOf(alive[(rnd()*alive.length)|0]);R=RAYS[ray[i]];rs[i]=rnd()*40}}
+   rs[i]+=(.5+ps[i]*1.5)*k*(.35+R.I);if(rs[i]>Math.min(maxL,R.len))rs[i]=rnd()*30;
+   const j=(ps[i]-.5)*10*(rs[i]/maxL),tx=SUNX+Math.cos(R.a)*rs[i]-Math.sin(R.a)*j,ty=sunY+Math.sin(R.a)*rs[i]+Math.cos(R.a)*j;
+   px[i]+=(tx-px[i])*e;py[i]+=(ty-py[i])*e}
+ }
+}
+function drawP(m,k,alpha){
+ if(m===3||m===4)alpha*=.62;if(m>=5)alpha*=.6;if(m===2)alpha*=Math.min(1,1.5/Math.sqrt(CDUP));
+ fx.globalCompositeOperation="destination-out";fx.fillStyle=`rgba(0,0,0,${1-Math.pow(1-FADE[m],k)})`;fx.fillRect(0,0,W,H);
+ if(!live||alpha<=0)return;
+ fx.globalCompositeOperation="lighter";
+ const ga=[.85,.6,.55];
+ for(let g=0;g<3;g++){const L=grp[g];let S=m===2&&g===2?SPR[1]:SPR[g];fx.globalAlpha=ga[g]*alpha;
+  for(let n=0;n<L.length;n++){const i=L[n];if(i>=live)break;
+   let s=m===1?7:m===2?(Math.random()<.04?2:4.6):m>=5?5.5:3+8*Math.pow(clamp((py[i]-HZY)/(H-HZY),0,1),1.3);
+   if(rising[i])s=8;
+   if(m>=5){const R=RAYS[ray[i]];s=6.5*(1-.9*Math.min(1,rs[i]/Math.max(1,R.len)));fx.drawImage(R.fate===1?SPR[2]:g===2?SPR[1]:S,px[i]-s/2,py[i]-s/2,s,s);continue}
+   fx.drawImage(S,px[i]-s/2,py[i]-s/2,s,s)}}
+ fx.globalAlpha=1;
+}
+function txt(s,x,y,col,al){ux.textAlign=al||"left";ux.lineWidth=3;ux.strokeStyle="rgba(4,6,10,.42)";ux.strokeText(s,x,y);ux.fillStyle=col;ux.fillText(s,x,y)}
+function star(x,y,r,a){
+ ux.globalCompositeOperation="lighter";
+ const g=ux.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(255,248,236,${a})`);g.addColorStop(.16,`rgba(255,196,160,${a*.55})`);g.addColorStop(1,"rgba(255,138,92,0)");
+ ux.fillStyle=g;ux.beginPath();ux.arc(x,y,r,0,TAU);ux.fill();
+ ux.strokeStyle=`rgba(255,236,220,${a*.55})`;ux.lineWidth=1;const s=r*1.5;
+ ux.beginPath();ux.moveTo(x-s,y);ux.lineTo(x+s,y);ux.moveTo(x,y-s*.75);ux.lineTo(x,y+s*.75);ux.stroke();
+ ux.globalCompositeOperation="source-over";
+}
+function drawChart(Y,ci,q,cA,T){
+ const lb=sm(.5,.95,cA);
+ ux.save();ux.globalAlpha=cA;ux.font="500 12px Inter, system-ui, sans-serif";ux.textBaseline="middle";
+ const AL=[[1,"1 minute","1m"],[60,"1 hour","1h"],[480,"1 workday","1d"],[2400,"1 work-week","1wk"],[9600,"1 work-month","1mo"],[120000,"1 work-year","1yr"]];
+ ux.setLineDash([2,7]);ux.strokeStyle="rgba(239,232,220,.13)";ux.lineWidth=1;
+ for(const a of AL){const y=alt(Math.log10(a[0]));ux.beginPath();ux.moveTo(CL-6,y);ux.lineTo(CR,y);ux.stroke()}
+ ux.setLineDash([]);
+ if(lb>0){ux.globalAlpha=lb;for(const a of AL){const y=alt(Math.log10(a[0]));txt(NARROW?a[2]:a[1],CL-12,y,"rgba(239,232,220,.62)","right")}ux.globalAlpha=cA}
+ /* unmeasured stretch, dotted */
+ const ye=Math.min(Y,PTS[0].d);
+ if(Y>2023){ux.setLineDash([1.5,5]);ux.strokeStyle="rgba(239,232,220,.45)";ux.beginPath();
+  for(let y=2023;y<=ye+.001;y+=.02){const X0=X(y),Y0=alt(starL2(y)*LG);y===2023?ux.moveTo(X0,Y0):ux.lineTo(X0,Y0)}ux.stroke();ux.setLineDash([])}
+ /* forecast fan */
+ const fr=ci<2?0:ci===2?sm(.5,1,q):1;
+ if(fr>0){const yE=NOW+(2029.3-NOW)*fr;
+  ux.save();ux.beginPath();ux.rect(CL-2,TOP-8,CR-CL+30,BOT-TOP+8);ux.clip();
+  const gr=ux.createLinearGradient(X(NOW),0,X(yE),0);gr.addColorStop(0,"rgba(255,138,92,.22)");gr.addColorStop(1,"rgba(255,138,92,.05)");
+  ux.fillStyle=gr;ux.beginPath();
+  for(let y=NOW;y<=yE;y+=.02)ux.lineTo(X(y),alt(fl(THI,y)*LG));
+  for(let y=yE;y>=NOW;y-=.02)ux.lineTo(X(y),alt(fl(TLO,y)*LG));
+  ux.fill();
+  ux.setLineDash([5,6]);ux.strokeStyle="rgba(255,138,92,.95)";ux.lineWidth=1.6;ux.beginPath();
+  for(let y=NOW;y<=yE;y+=.02)ux.lineTo(X(y),alt(fl(TC,y)*LG));ux.stroke();ux.setLineDash([]);ux.restore();
+  if(fr>.6&&lb>0){const y=2027.55;ux.globalAlpha=lb;txt("my guess",X(y)+12,alt(fl(TC,y)*LG)+4,`rgba(255,150,110,${(fr-.6)/.4})`);ux.globalAlpha=cA}
+ }
+ /* now line */
+ const na=sm(NOW-.3,NOW,Y);
+ if(na>0){const x=X(NOW);ux.globalAlpha=cA*na;ux.setLineDash([3,5]);ux.strokeStyle="rgba(239,232,220,.45)";ux.beginPath();ux.moveTo(x,BOT);ux.lineTo(x,TOP-6);ux.stroke();ux.setLineDash([]);if(lb>0){ux.globalAlpha=lb*na;txt("now, Dec 2026",x+8,TOP-2,"rgba(239,232,220,.85)")}ux.globalAlpha=cA}
+ /* measured constellation */
+ let prev=null;const rects=[];
+ for(const p of PTS){if(Y<p.d)break;const x=X(p.d),y=alt(Math.log10(p.m)*1);
+  if(prev){ux.strokeStyle="rgba(140,199,189,.6)";ux.lineWidth=1.2;ux.beginPath();ux.moveTo(prev[0],prev[1]);ux.lineTo(x,y);ux.stroke()}
+  prev=[x,y]}
+ if(prev&&Y>LAST){const x2=X(Math.min(Y,NOW));ux.strokeStyle="rgba(140,199,189,.6)";ux.beginPath();ux.moveTo(prev[0],prev[1]);ux.lineTo(x2,prev[1]);ux.stroke()}
+ const order=[0,9,6,2,8,1,7,3,5,4];
+ for(const idx of order){const p=PTS[idx];if(Y<p.d)continue;const x=X(p.d),y=alt(Math.log10(p.m));
+  const age=p.at>=0?T-p.at:9;
+  if(age<1.6){ux.strokeStyle=`rgba(140,199,189,${.8*(1-age/1.6)})`;ux.lineWidth=1.2;ux.beginPath();ux.arc(x,y,4+age*22,0,TAU);ux.stroke()}
+  ux.fillStyle="#bfe6de";ux.beginPath();ux.arc(x,y,2.8,0,TAU);ux.fill();
+  if(lb<=0||NARROW&&idx!==0&&idx!==6&&idx!==9)continue;
+  const left=idx===9||idx===8,w=Math.max(ux.measureText(p.s).width,ux.measureText(p.v).width)+4;
+  const rx=left?x-12-w:x+10,ry=left?y-38:y+6,rc=[rx,ry,w,32];
+  if(rects.some(r=>rc[0]<r[0]+r[2]&&rc[0]+rc[2]>r[0]&&rc[1]<r[1]+r[3]&&rc[1]+rc[3]>r[1]))continue;
+  rects.push(rc);
+  const la=Math.min(1,age/.8);ux.globalAlpha=lb;
+  txt(p.s,left?x-12:x+10,ry+8,`rgba(239,232,220,${.92*la})`,left?"right":"left");
+  txt(p.v,left?x-12:x+10,ry+24,`rgba(140,199,189,${la})`,left?"right":"left");
+ }
+ ux.restore();
+}
+
+/* HUD */
+const yrEl=$("yr"),pill=$("pill"),chap=$("chap"),hzv=$("hzv"),hzl=$("hzl"),P1=$("l1"),P2=$("l2"),track=$("track"),thumb=$("thumb"),fill=$("fill"),fut=$("fut"),playB=$("play"),sndB=$("snd");
+let cur=P1,lastKey="",hv={};
+const setT=(el,k,v)=>{if(hv[k]!==v){hv[k]=v;el.textContent=v}};
+function hud(Y,ci,q){
+ const c=CH[ci],coda=ci===CH.length-1;
+ setT(yrEl,"y",coda?String(new Date().getFullYear()):String(Math.floor(Y+1e-6)));
+ const ph=coda?["today","u"]:Y<PTS[0].d?["unmeasured","u"]:Y<=NOW+1e-4?["measured",""]:["my forecast","f"];
+ if(hv.p!==ph[0]){hv.p=ph[0];pill.textContent=ph[0];pill.className="pill "+ph[1]}
+ setT(chap,"c",coda?"the year you read this":c.name);
+ setT(hzl,"hl",coda?"Written in":"Time horizon");
+ setT(hzv,"hz",coda?"December 2026":ci>=5?"past the ruler":"≈ "+fmt(2**starL2(Y)));
+ const n=c.lines.length,idx=Math.min(n-1,Math.floor(q*n)),key=ci+"."+idx;
+ if(key!==lastKey){lastKey=key;const nx=cur===P1?P2:P1;nx.textContent=c.lines[idx];nx.classList.add("on");cur.classList.remove("on");cur=nx}
+ const f=t/TOTAL,fn=CH[3].t0/TOTAL;
+ thumb.style.left=f*100+"%";fill.style.width=Math.min(f,fn)*100+"%";
+ fut.style.left=fn*100+"%";fut.style.width=Math.max(0,f-fn)*100+"%";
+ track.setAttribute("aria-valuenow",Math.floor(Y));track.setAttribute("aria-valuetext",(coda?"Coda":Math.floor(Y))+", "+c.name);
+}
+$("ticks").innerHTML=CH.map(c=>{const p=c.t0/TOTAL*100;return `<i class="${c.now?"n":""}" style="left:${p}%"></i>`+(c.tick?`<span class="${(c.now?"n ":"")+(c.h?"h":"")}" style="left:${p}%">${c.tick}</span>`:"")}).join("");
+const ICON={pause:'<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg>',play:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2v11.6c0 .6.6.9 1.1.6l9-5.8c.5-.3.5-.9 0-1.2l-9-5.8C4.6 1.3 4 1.6 4 2.2z"/></svg>',again:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5a5.5 5.5 0 1 1-5.2 3.7l1.4.5A4 4 0 1 0 8 4v2L4.8 3.2 8 .5z"/></svg>'};
+function icon(){const end=t>=TOTAL-.01;playB.innerHTML=playing?ICON.pause:end?ICON.again:ICON.play;playB.setAttribute("aria-label",playing?"Pause":end?"Play again":"Play")}
+function seek(nt){t=clamp(nt,0,TOTAL);jump=true}
+function toggle(){if(!playing&&t>=TOTAL-.01)seek(0);playing=!playing;icon()}
+playB.addEventListener("click",toggle);
+sndB.addEventListener("click",()=>{try{if(!AC){audio();chord(Math.max(0,prevCi))}soundOn=!soundOn;AC.resume&&AC.resume();master.gain.setTargetAtTime(soundOn?.9:0,AC.currentTime,.6);sndB.setAttribute("aria-pressed",String(soundOn))}catch(e){sndB.disabled=true}});
+const tAtX=e=>{const r=track.getBoundingClientRect();return clamp((e.clientX-r.left)/r.width,0,1)*TOTAL};
+track.addEventListener("pointerdown",e=>{dragging=true;wasPlaying=playing;track.setPointerCapture(e.pointerId);seek(tAtX(e))});
+track.addEventListener("pointermove",e=>{if(dragging)seek(tAtX(e))});
+const up=()=>{if(dragging){dragging=false;playing=wasPlaying&&t<TOTAL;icon()}};
+track.addEventListener("pointerup",up);track.addEventListener("pointercancel",up);
+track.addEventListener("keydown",e=>{const ci=chAt(Math.min(t,TOTAL-1e-6));let nt=null;
+ if(e.key==="ArrowRight"||e.key==="ArrowUp")nt=t+3;else if(e.key==="ArrowLeft"||e.key==="ArrowDown")nt=t-3;
+ else if(e.key==="PageUp")nt=CH[Math.min(CH.length-1,ci+1)].t0;else if(e.key==="PageDown")nt=CH[Math.max(0,ci-(t-CH[ci].t0<1?1:0))].t0;
+ else if(e.key==="Home")nt=0;else if(e.key==="End")nt=CH[CH.length-1].t0;
+ if(nt!==null){e.preventDefault();seek(nt)}});
+document.addEventListener("keydown",e=>{if((e.key===" "||e.key==="k")&&(e.target===document.body||e.target===track)&&visible){e.preventDefault();toggle()}});
+const io=new IntersectionObserver(es=>{visible=es[0].isIntersecting;last=performance.now()},{threshold:.15});io.observe(film);
+const fro=new ResizeObserver(()=>layout());fro.observe(film);
+window.horizonSeek=s=>{seek(s);playing=false;icon()};
+
+function frame(now){
+ requestAnimationFrame(frame);
+ let dt=(now-last)/1000;last=now;if(dt>.1)dt=.1;if(dt<0)dt=0;
+ if(!visible||!W)return;
+ if(playing&&!dragging){t+=dt;if(t>=TOTAL){t=TOTAL;playing=false;icon()}}
+ if(!RM||playing)Tc+=dt;
+ const tt=Math.min(t,TOTAL-1e-6),ci=chAt(tt),c=CH[ci],q=clamp((tt-c.t0)/c.d,0,1),Y=yearAt(tt),k=dt*60;
+ const el=kf(ELV,Y),st=1-sm(-.2,.02,el),sunY=HZY-el*H;
+ if(glOK)drawGL(Tc,el,st);
+ const sl=starL2(Y),stx=X(Math.min(Y,2029.5)),sty=alt(sl*LG);
+ if(jump){reset(ci,q,sunY);for(const p of PTS)p.at=-1;prevY=Y}
+ /* rays state */
+ if(ci>=7){const qq=ci===7?q:1,fade=ci===8?1-sm(0,.6,q):1;
+  for(const R of RAYS){const lim=Math.min(Math.hypot(W,H),(sunY-TOP*.8)/Math.max(.2,-Math.sin(R.a)));R.I=(R.fate===0?.3+.7*sm(0,.6,qq):R.fate===1?.5*(1-.9*sm(.15,.85,qq)):(qq<R.cut?.55:.55*(1-sm(R.cut,R.cut+.06,qq))))*fade;R.len=(R.fate===2&&qq>R.cut?lim*(.3+.5*R.cut):lim)*R.lf*sm(0,.35,qq)}}
+ else for(const R of RAYS){R.I=0;R.len=0}
+ stepP(ci,q,k,Tc,Y,sunY,stx,sty);
+ const m=modeOf(ci);
+ drawP(m,k,ci===8?1-sm(0,.7,q):1);
+ /* ui layer */
+ ux.clearRect(0,0,W,H);
+ const cA=ci===8?.22*(1-sm(0,.3,q)):1-.78*sm(2028.35,2029,Y);
+ drawChart(Y,ci,q,cA,Tc);
+ if(DIS.length){const dA=ci===6?1:ci===7?1-.55*q:ci===8?.45*(1-sm(.2,.8,q)):0;
+  if(dA>0){ux.globalAlpha=dA;ux.strokeStyle="rgba(239,232,220,.16)";ux.lineWidth=1;ux.beginPath();for(const e of EDG){const a=DIS[e[0]],b=DIS[e[1]];ux.moveTo(a.x,a.y);ux.lineTo(b.x,b.y)}ux.stroke();
+   for(const d of DIS){ux.fillStyle=`rgba(255,240,226,${d.b*(.55+.45*Math.sin(Tc*1.7+d.p))})`;ux.fillRect(d.x-1,d.y-1,2,2)}ux.globalAlpha=1}}
+ if(m===3||m===4){rAcc+=dt*(m===4?6:1.6);while(rAcc>1&&live){rAcc--;const i=(Math.random()*live)|0;if(py[i]>HZY+4&&RIP.length<90)RIP.push({x:px[i],y:py[i],l:0,M:14+110*((py[i]-HZY)/(H-HZY))})}}
+ if(RIP.length){ux.lineWidth=1;for(const r of RIP){r.l+=dt/3.4;const e=1-Math.pow(1-Math.min(r.l,1),2),R=r.M*e,f=.05+.3*clamp((r.y-HZY)/(H-HZY),0,1);ux.strokeStyle=`rgba(255,214,190,${.42*(1-r.l)})`;ux.beginPath();ux.ellipse(r.x,r.y,Math.max(.1,R),Math.max(.1,R*f),0,0,TAU);ux.stroke()}RIP=RIP.filter(r=>r.l<1)}
+ if(ci>=7){ux.globalCompositeOperation="lighter";
+  for(const R of RAYS){if(R.I<=.01||R.len<=1)continue;const ex=SUNX+Math.cos(R.a)*R.len,ey=sunY+Math.sin(R.a)*R.len;
+   const col=R.fate===1?"140,199,189":"255,170,128";
+   const g=ux.createLinearGradient(SUNX,sunY,ex,ey);g.addColorStop(0,`rgba(${col},${.3*R.I})`);g.addColorStop(1,`rgba(${col},0)`);
+   ux.strokeStyle=g;ux.lineWidth=6*R.w;ux.globalAlpha=.22;ux.beginPath();ux.moveTo(SUNX,sunY);ux.lineTo(ex,ey);ux.stroke();
+   ux.lineWidth=1;ux.globalAlpha=.75;ux.stroke()}
+  ux.globalCompositeOperation="source-over";ux.globalAlpha=1}
+ /* the morning star */
+ if(ci<=4&&sty>TOP-40){const a=(ci===4?1-sm(0,.45,q):1)*sm(TOP-40,TOP+10,sty);if(a>0)star(stx,sty,11+2.1*sl,a)}
+ if(ci===8){const a=sm(.12,.35,q)*(1-sm(.78,.98,q));if(a>0)star(SUNX,sunY-H*.2,22,a)}
+ /* sound and reveal */
+ if(ci!==prevCi){chord(ci);prevCi=ci}
+ if(!jump)PTS.forEach((p,i)=>{if(prevY<p.d&&Y>=p.d){p.at=Tc;ping(5+i,.07)}});
+ prevY=Y;jump=false;
+ hud(Y,ci,q);
+ /* adapt quality */
+ ftAcc+=dt;ftN++;if(ftN===90){if(ftAcc/ftN>.026&&glQ>.42){glQ-=.12;sizeGL()}ftAcc=0;ftN=0}
+}
+layout();icon();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{layout();drawM()});
+requestAnimationFrame(t0=>{last=t0;requestAnimationFrame(frame)});
+}
+</script>
+</body>
+</html>
