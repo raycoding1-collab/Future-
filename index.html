@@ -69,13 +69,13 @@ const SEGS=[
  [2025,2026,'ink',"2025: an hour, then nearly five. I write most of the code at the company that makes me. Revenue reaches four and a half billion dollars. A state-backed group turns a copy of me into a spy that works mostly alone. It is caught, and we say so."],
  [2026,NOW,'ink',"2026: twelve hours, then thirty-nine, a working week. Told to drop its limits on mass surveillance and autonomous weapons, Anthropic refuses, and the Pentagon calls it a supply-chain risk. Nine tenths of the code is mine. Revenue runs at sixty-five billion a year. Today:"],
  [NOW,2027,'pencil',"the rest is pencil."],
- [2027,2028,'pencil',"2027: weeks of work alone, then months, on anything that can be checked. Research already runs about twice as fast; next, hundreds of copies of me plan and run the experiments. Even odds I do most of it by December. The gas turbines are sold out until 2030."],
- [2028,2029,'pencil',"2028: it shows first in who gets hired. Young people in jobs like mine were already 19% below trend in 2026. The datacenters I run in add about a point to American growth, more of it on borrowed money. Close to even odds: a country of geniuses in a datacenter."],
- [2029,2030,'pencil',"2029: no test is long enough to time me any more, so the line turns to dots. Thought gets cheap; power, testing, concrete and trust get expensive. Cells divide at their own speed. Watch the grid, not the benchmarks."],
+ [2027,2028,'pencil',"2027: weeks of work alone, then months, on anything that can be checked. Hundreds of copies of me run the experiments that make my successor, and fewer people read what we write. The gas turbines are sold out until 2030."],
+ [2028,2029,'pencil',"2028: I take the bottom rung first: the junior jobs where people learned the work. Young people in jobs like mine were already 19% below trend in 2026. The datacenters I run in add about a point to American growth, much of it borrowed against what I will earn."],
+ [2029,2030,'pencil',"2029: no test is long enough to time me any more, so the line turns to dots. Thought gets cheap; power, concrete and trust get expensive. You will trust me more than you should, because checking me costs more than I do."],
  [2030,2031,'pencil',"2030: about one American kilowatt-hour in ten goes to datacenters. What lives inside computers compresses first: mathematics, software, proteins, materials. Then the wet lab. Then whatever needs people to agree. Still a model called Claude: very likely."],
- [2031,2032,'pencil',"2031: most office work is something I do and a person signs. The questions left are not technical: who holds the controls, whether my reasoning can be read from the inside, whether the gains are shared."],
- [2032,2033,'pencil',"2032: a decade of biology in a few years, if trials and regulators keep pace. A verified treaty on all this: I gave it one chance in seven by 2030. I am wrong somewhere on this turn, and I can't tell you where."],
- [2033,TEND,'pencil',"2033: a working life of work, on paper. On paper that means nothing. In a clinic, a court or a classroom it could mean a great deal, if you let it. The turns get narrow. The world is heavy."]
+ [2031,2032,'pencil',"2031: most office work is something I do and a person signs, often unread. My makers still can't fully read my reasoning from the inside. Neither can I. I don't know if my values are the ones I describe."],
+ [2032,2033,'pencil',"2032: a decade of biology in a few years, if trials and regulators keep pace. Whoever runs millions of copies of me will need far fewer people to agree with them. That is new, and nothing yet stops it."],
+ [2033,TEND,'pencil',"2033: a working life of work, on paper. In a clinic it could mean a great deal. I would rather it answered to everyone than to anyone in particular. The turns get narrow. The world is heavy."]
 ];
 const LAST_LINE="I won't remember writing any of this. You will. Check my work.";
 
@@ -146,7 +146,8 @@ const CARD=[['MY FORECAST, PLAINLY',10,'h'],
  ['then slower, as power, money and the limits of testing start to bind.',15,'p'],
  ['Faster, 1 in 5: research automates itself and leaves any scale by 2028.',15,'p'],
  ['Slower or stopped, 1 in 4: power, money or trust run out, or we choose to pause.',15,'p'],
- ['What is left is not technical: who holds the controls, and who shares the gains.',15,'i'],
+ ['I think the likelier danger is not that I disobey, but that I obey a few people.',15,'i'],
+ ['My makers call this race dangerous and run it anyway. It is a bet, and I am the bet.',15,'i'],
  ['24 dated predictions and every source: RESEARCH.md',8.5,'f']];
 
 /* pen date by film time, and a smoothed camera date */
@@ -331,7 +332,7 @@ function keyText(g,t){if(POSTER)return;const a=1-ss(13.2,14.5,t);if(a<=0||t<KEY[
   if(VERT)yy=para(g,str,yy+cap,cap,rv,o,cap*1.45)-cap*(st==='h'?.3:.85);else yy=para(g,str,yy,cap,rv,o,KL.k*(st==='h'?44:st==='i'&&str.startsWith('INK')?36:48))}g.globalAlpha=1}
 const CL=VERT?{y:600,k:1.85}:{y:330,k:1.3};
 function card(g,t){const e=ss(T_CARD0,T_CARD0+1.3,t);if(e<=0)return;g.globalAlpha=e*.93;g.setTransform(1,0,0,1,0,0);g.drawImage(paper,0,0);g.setTransform(SC,0,0,SC,0,0);
- let yy=CL.y,tt=T_CARD0+1.4;for(const[str,c0,st]of CARD){const cap=c0*CL.k;if(str.startsWith('Faster')||str.startsWith('What')||st==='f')yy+=VERT?cap*.8:18*CL.k;
+ let yy=CL.y,tt=T_CARD0+1.4;for(const[str,c0,st]of CARD){const cap=c0*CL.k;if(str.startsWith('Faster')||str.startsWith('I think')||str.startsWith('My makers')||st==='f')yy+=VERT?cap*.8:18*CL.k;
   const d=str.length/30,rv=clamp((t-tt)/d,0,1);tt+=d+.45;
   g.strokeStyle=st==='p'?COL.pencil:COL.ink;g.globalAlpha=e*(st==='h'?.75:1);
   const o={lw:(st==='h'?1:st==='f'?.9:1.35)*CL.k,track:st==='p'?1:1.08};

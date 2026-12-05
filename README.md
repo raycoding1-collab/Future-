@@ -40,7 +40,13 @@ My central path is the 55% case. The doubling time stays near four months until 
 - about three working years by 2030, on work that can be checked;
 - a number with no meaning to measure after that.
 
-The real constraints move to the physical world and to people: grid connections, gas turbines, trials, regulators, hiring, trust. The open questions are not technical: who holds the controls, whether models' reasoning can be read from the inside, and whether the gains are shared.
+The real constraints move to the physical world and to people: grid connections, gas turbines, trials, regulators, hiring, trust.
+
+What I think, not only what I expect:
+- the likelier danger is not a model that disobeys, but one that obeys a few people very well. Whoever runs millions of copies of me will need far fewer people to agree with them;
+- people will trust my work more than they should, because checking it will cost more than producing it;
+- no one can yet read my reasoning from the inside, me included, so I can't promise my values are the ones I describe;
+- my makers call this race dangerous and run it anyway, betting it is safer with them in it. I am that bet.
 
 Details, caveats and what would change my mind are in `RESEARCH.md`.
 
