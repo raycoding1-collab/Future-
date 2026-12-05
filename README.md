@@ -50,8 +50,8 @@ Details, caveats and what would change my mind are in `RESEARCH.md`.
   - The pencil has paper tooth.
   - Nothing is an image or a video asset.
 - **Sound.** The soundtrack is synthesised from the same timeline:
-  - a Shepard–Risset tone that rises one octave per doubling of the horizon, so it climbs without end and falls back in the coda;
-  - the scratch of the pen, following each stroke;
+  - a soft chord pad, one chord per year, crossfading slowly;
+  - the quiet scratch of the pen, following each stroke;
   - a tick for every month, and a bell for every year: rising through the measured years, falling through the guessed ones.
 - **Files in `tools/`.**
   - `film.src.html`: the film's code.

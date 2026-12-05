@@ -22,7 +22,7 @@ body.render canvas{left:0;top:0;transform:none;cursor:default}
    Ink is what was measured. Blue pencil is my guess. */
 
 const RENDER=/[?&]render\b/.test(location.search);
-const DW=1920,DH=1080,CX=DW*.5,CY=DH*.372,R=DH*.5;
+const DW=1920,DH=1080,CX=DW*.5,CY=DH*.16,R=DH*.75;
 const TAU=Math.PI*2,LN2=Math.LN2;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
 const ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
