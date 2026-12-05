@@ -198,7 +198,7 @@ function resize(){
  cv.width=pl.width=hal.width=BW;cv.height=pl.height=hal.height=BH;buildPaper()}
 
 /* ---------------- drawing ---------------- */
-const COL={ink:'#17171b',wet:'40,62,122',pencil:'#2c62ad',pencilA:'#3b6db3',con:'#8eaedb',red:'#c5452e'};
+const COL={ink:'#17171b',wet:'40,62,122',pencil:'#22549f',pencilA:'#3b6db3',con:'#8eaedb',red:'#c5452e'};
 let cam={S:1,A:0,c:1,s:0};
 function setCam(S,A){cam.S=S;cam.A=A;cam.c=Math.cos(A);cam.s=Math.sin(A)}
 const SX=(x,y)=>CX+cam.S*(cam.c*x-cam.s*y), SY=(x,y)=>CY+cam.S*(cam.s*x+cam.c*y);
@@ -245,7 +245,7 @@ function strokeBatches(g,B,style,t){
  g.globalAlpha=style==='conA'?.9:style==='pencilS'?.8:1;
  for(const b of B.buckets.values()){
   if(b.calli){g.lineWidth=Math.max(.55*LW,b.h*.032);for(const p of b.p)g.stroke(p)}
-  else{g.lineWidth=ink?Math.max(.6*LW,b.h*(style==='inkA'?.06:.075)):Math.max(.85*LW,b.h*(pen?.085:.07));g.stroke(b.p[0])}}
+  else{g.lineWidth=ink?Math.max(.6*LW,b.h*(style==='inkA'?.06:.075)):Math.max(.85*LW,b.h*(pen?.1:.07));g.stroke(b.p[0])}}
  g.lineWidth=.7*LW;g.globalAlpha=ink?.4:.5;g.stroke(B.micro);g.globalAlpha=1}
 function drawWet(g,B,t){
  for(const c of B.wet){const a=c.t1>t?1:1-(t-c.t1)/1.1;const hs=c.k*CAP*cam.S,f=charProgress(c,t);
@@ -259,6 +259,15 @@ function spiral(g,rf,ya,yb,dash){
   if(first||!on){g.moveTo(sx,sy);first=false}else{g.lineTo(sx,sy);ok=true}
   const off=sx<-200||sx>DW+200||sy<-200||sy>DH+200;y-=off?.008:Math.min(.008,1.8/(TAU*rs))}
  if(ok)g.stroke()}
+/* the guessed futures: light pencil hatching between the slow strand and the fast one. It opens at today and widens every turn,
+   and keeps clear of the central line and its words */
+function fan(g,ya,yb,a0){const st=1/120,lim=3*Math.max(DW,DH)/cam.S,B=[[.96,0,1],[1.15,1.7,.8],[1.7,3,.35]];
+ for(let pass=0;pass<3;pass++){g.globalAlpha=a0*B[pass][2];g.beginPath();let i=Math.ceil(ya/st);
+  for(let y=i*st+st;y<=yb;y+=st,i++){const p=phi(y),c=Math.cos(p),s=Math.sin(p),rc=rC(y),rs=rc*cam.S;
+   if(rs<6||(rs<60&&i%4)||(rs<180&&i%2))continue;
+   const r0=pass?rc*B[pass][0]:rS(y),r1=Math.min(pass?rc*B[pass][1]:rc*B[0][0],rF(y),lim);
+   if((r1-r0)*cam.S<3)continue;g.moveTo(SX(c*r0,s*r0),SY(c*r0,s*r0));g.lineTo(SX(c*r1,s*r1),SY(c*r1,s*r1))}
+  g.stroke()}}
 function ticks(g,ya,yb,len){g.beginPath();
  for(let m=Math.ceil(ya*12-1e-6);m<=yb*12+1e-6;m++){const y=m/12,r=rC(y),rs=r*cam.S;if(rs*.016<1.1)continue;
   const p=phi(y),cx=Math.cos(p),sn=Math.sin(p),q=m%12===0?.042:m%3===0?.03:.018;
@@ -316,7 +325,7 @@ function halo(g,a,draw){hx.setTransform(1,0,0,1,0,0);hx.clearRect(0,0,BW,BH);hx.
 function readout(g,t,y){const a=ss(INTRO-.6,INTRO+1.2,t)*(1-ss(T_Z0-1.2,T_Z0,t));if(a<=0||y===null)return;
  const O=ROL,fut=y>NOW,yi=Math.floor(y),mi=clamp(Math.floor((y-yi)*12),0,11),r=rC(y),tag=y<=NOW?'MEASURED':y<DOTS?'MY GUESS':'MY GUESS, NO LONGER MEASURABLE';
  const L=[[String(yi),O.x,O.y,O.yc,1.08,O.yc*.0425,1],[MON[mi],O.x+hwidth(String(yi),O.yc,1.08)+O.yc*.35,O.y,O.mc,1,O.mc*.092,1],
-  [(fut?'~ ':'')+fmtLong(r)+' OF WORK, ALONE',O.x,O.y2,O.hc,1,O.hc*.1,1],[tag,O.x,O.y3,O.tc,1,O.tc*.115,.7]];
+  [(fut?'~ ':'')+fmtLong(r)+(/WORKING/.test(fmtLong(r))?', ALONE':' OF WORK, ALONE'),O.x,O.y2,O.hc,1,O.hc*.1,1],[tag,O.x,O.y3,O.tc,1,O.tc*.115,.7]];
  halo(g,a,h=>{for(const l of L)htext(h,l[0],l[1],l[2],l[3],{track:l[4],lw:Math.max(16,l[3]*.85)})});
  g.strokeStyle=fut?COL.pencil:COL.ink;for(const l of L){g.globalAlpha=a*l[6];htext(g,l[0],l[1],l[2],l[3],{track:l[4],lw:l[5]})}g.globalAlpha=1}
 let POSTER=false;
@@ -350,7 +359,7 @@ function frame(t){
  /* pole mark */
  {const a=ss(.6,1.6,t),l=7;px.strokeStyle=COL.con;px.lineWidth=LW;px.globalAlpha=a;px.beginPath();px.moveTo(CX-l,CY);px.lineTo(CX+l,CY);px.moveTo(CX,CY-l);px.lineTo(CX,CY+l);px.stroke();px.globalAlpha=1}
  if(py>NOW){
-  px.strokeStyle=COL.pencilA;px.lineWidth=.9*LW;px.globalAlpha=.75;spiral(px,rF,NOW,Math.min(py,2029.5));spiral(px,rS,NOW,py);px.globalAlpha=1;
+  px.strokeStyle=COL.pencilA;px.lineWidth=.6*LW;fan(px,NOW,py,.22);px.lineWidth=.9*LW;px.globalAlpha=.75;spiral(px,rF,NOW,Math.min(py,2029.5));spiral(px,rS,NOW,py);px.globalAlpha=1;
   strokeBatches(px,drawChars(px,SYNC,t,'a'),'pencilS',t);
   px.strokeStyle=COL.pencil;px.lineWidth=1.15*LW;spiral(px,rC,NOW,Math.min(py,DOTS));if(py>DOTS){spiral(px,rC,DOTS,py,1)}
   px.lineWidth=.8*LW;px.strokeStyle=COL.pencilA;ticks(px,NOW,py)}

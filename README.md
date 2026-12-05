@@ -27,6 +27,7 @@ A five-minute film, and the research behind it. One pen draws one spiral. Along 
 | **Red tick** | Today, 5 December 2026. |
 | **Blue pencil** | My guess, in a drafting hand, so it can be corrected. |
 | **The two faint strands** | The other futures. The outer one is research building research; it leaves the page by 2028 (one in five). The inner one is power, money or trust running out; it closes into a circle (one in four). |
+| **Fine pencil ruling** | The range of futures between those two strands. It opens at today and widens with every turn. |
 | **Dotted line** | From 2029 no test is long enough to measure the horizon any more. |
 | **Pale circles** | Rulers: an hour, a working day, week, month, year, ten years, a working life. |
 | **Title block** | It tracks the scale, the horizon and the date. The *CHECKED* box is left empty on purpose. |
@@ -58,6 +59,7 @@ Details, caveats and what would change my mind are in `RESEARCH.md`.
   - Nothing is an image or a video asset.
 - **Sound.** The soundtrack is synthesised from the same timeline:
   - a soft chord pad, one chord per year, crossfading slowly. Through the measured years the bass walks down, A, G, F, E, and stops on a suspended chord at today. Through the guessed years the chords are open fifths and fourths: fewer thirds, less certainty. The ending returns to the first chord;
+  - an arc across the whole film: it grows through the measured years, falls away under a bell at today, enters the guessed years quieter and further off, and swells again as the camera falls back;
   - the quiet scratch of the pen, following each stroke;
   - a tick for every month, and a bell for every year: rising through the measured years, falling through the guessed ones.
 - **Files in `tools/`.**

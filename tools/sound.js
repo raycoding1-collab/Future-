@@ -16,7 +16,7 @@ function synthSound(){
  /* control curves */
  const P=new Float32Array(nc),GS=new Float32Array(nc),PEN_I=new Float32Array(nc),PEN_P=new Float32Array(nc);
  for(let i=0;i<nc;i++){const t=i*CR/sr;camAt(Math.min(t,DUR));P[i]=Math.log2(R/cam.S);
-  let g=ss(.6,5,t);g*=1-.55*ss(tNow-.3,tNow+.4,t)*(1-ss(tNow+2.2,tNow+5,t));
+  let g=ss(.6,5,t);g*=lerp(lerp(.7,1.2,ss(INTRO,tNow,t)),lerp(.72,1,ss(tNow+6,T_Z0,t)),ss(tNow,tNow+3,t));g*=1-.8*ss(tNow-.3,tNow+.4,t)*(1-ss(tNow+3,tNow+7,t));
   g*=1+.35*ss(T_Z0,T_Z1-1,t);g*=1-ss(T_Z1-.6,T_Z1+2.2,t);g=Math.max(g,.6*ss(T_CARD0,T_CARD0+3,t)*(1-ss(DUR-3.5,DUR,t)));GS[i]=g}
  const markPen=(list,arr)=>{for(const c of list){if(c.space||!c.segs)continue;const d=c.t1-c.t0;
   for(const sg of c.segs){if(sg[2]<0)continue;const a=Math.floor((c.t0+sg[0]*d)*sr/CR),b=Math.ceil((c.t0+sg[1]*d)*sr/CR);for(let i=a;i<=b&&i<nc;i++)arr[i]=1}}};
@@ -34,14 +34,14 @@ function synthSound(){
    [tp(2027),[38,45,55,60]],[tp(2028),[40,47,57,62]],[tp(2029),[38,45,52,62]],[tp(2030),[36,43,50,60]],[tp(2031),[41,48,57,64]],[tp(2032),[43,50,57,62]],[tp(2033),[40,47,52,59]],[T_Z0,[45,52,59,60]],
    [T_CARD0+1,[41,48,57,64]],[T_CARD0+10.5,[48,55,59,64]],[T_CARD0+20,[45,52,59,60]],[1e9,[]]];
   const ph=new Float64Array(CH.length*12);
-  for(let j0=0;j0<n;j0+=CR){const t=j0/sr,g=GS[j0/CR];if(g<1e-4)continue;
+  for(let j0=0;j0<n;j0+=CR){const t=j0/sr,g=GS[j0/CR];if(g<1e-4)continue;const fu=ss(tNow,tNow+4,t)*(1-ss(T_Z0,T_Z0+4,t)),hi=lerp(lerp(.12,.42,ss(INTRO,tNow,t)),.3,fu),lo=lerp(.95,.55,fu);
    const gw=CH.map((c,k)=>k<CH.length-1?ss(c[0]-2,c[0]+2,t)*(1-ss(CH[k+1][0]-2,CH[k+1][0]+2,t)):0);
    for(let j=j0;j<j0+CR&&j<n;j++){let a=0,b=0;
     for(let k=0;k<CH.length-1;k++){if(gw[k]<1e-4)continue;const nt=CH[k][1];
-     for(let q=0;q<6;q++){const f=mid(q<4?nt[q]:nt[q-2]+12),w=(q===0?.95:q===3?.6:q>3?.3:.85)*gw[k];
+     for(let q=0;q<6;q++){const f=mid(q<4?nt[q]:nt[q-2]+12),w=(q===0?lo:q===3?.6:q>3?hi:.85)*gw[k];
       let x=ph[k*12+q]+f/sr;if(x>=1)x-=1;ph[k*12+q]=x;let y=ph[k*12+q+6]+(f+.18+q*.05)/sr;if(y>=1)y-=1;ph[k*12+q+6]=y;
       a+=w*sn(x);b+=w*sn(y)}}
-    const v=.03*g*(1+.08*Math.sin(TAU*.07*j/sr));dL[j]+=v*(a*.7+b*.3);dR[j]+=v*(a*.3+b*.7);eL[j]+=v*.6*a;eR[j]+=v*.6*b}}}
+    const v=.03*g*(1+.08*Math.sin(TAU*.07*j/sr));dL[j]+=v*(a*.7+b*.3);dR[j]+=v*(a*.3+b*.7);eL[j]+=v*(.6+.5*fu)*a;eR[j]+=v*(.6+.5*fu)*b}}}
  /* 2. the pen */
  if(!MU.pen){const qi=bq(1500,.7),qi2=bq(2600,1.2),qp=bq(1100,.7),qp2=bq(1900,1.1);let ei=0,ep=0,gr=1,grT=1;
   for(let j=0;j<n;j++){const ti=ctl(PEN_I,j),tp=ctl(PEN_P,j);
