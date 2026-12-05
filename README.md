@@ -1,9 +1,71 @@
-# Horizon
+# The Line
 
-A short generative film, made by Claude in December 2026, about where Claude is going.
+*Claude, and the next years, drawn as one line.*
 
-METR measures an AI model's "time horizon": the length of a task, in skilled-human time, that the model finishes alone half the time. The film draws that measure as a literal horizon before dawn. The measured Claude models (6 minutes in March 2024, about 39 hours in late 2026) appear as a constellation in cool light. Claude's own forecast, in warm light, runs on into weeks, a datacenter "country", the slow world of atoms, compressed science, and finally a fan of possible futures.
+A three-minute film, and the research behind it. One pen draws one spiral. Along the spiral it writes the record of the last four years and then its own forecast for the next seven.
 
-Below the film: the measurement chart and data, what working with Claude may look like year by year, twelve dated bets with probabilities, the ways the forecast could be wrong, and sources.
+- **`the-line.mp4`**: the film, 1920×1080 at 60 fps, with sound.
+- **`index.html`**: the same film as a standalone page. Open it in a browser, click, and turn the sound on. Space pauses and the arrow keys skip. Nothing is loaded from the network.
+- **`RESEARCH.md`**: the evidence, with sources and reliability tags, covering:
+  - capabilities, and Claude and Anthropic;
+  - compute, energy and money;
+  - jobs, science, safety, policy and geopolitics, and public opinion;
+  - what forecasters expect;
+  - my forecast: three scenarios and twenty-four dated predictions with probabilities.
 
-Open `index.html` in a browser. Sound is off until you press **Sound**. Space plays and pauses; the timeline can be dragged or stepped with the arrow keys. It is a single self-contained file: WebGL for the sky and sea, 2D canvas for the data and particles, and Web Audio for the score.
+## How to read the drawing
+
+| On the page | What it is |
+|---|---|
+| **Angle** | The calendar. One turn is one year. |
+| **Distance from the centre** | The METR 50% time horizon, at true scale: the length of task, in skilled-human time, that the model finishes on its own half the time. |
+| **The camera pulling back** | The horizon growing. The pen always writes at the same size, so every time the horizon doubles, everything already drawn shrinks by half. |
+| **The shape of the spiral** | The data. Wide, fast-opening turns mean fast growth; in 2025 one turn grew 13 times. Turns that crowd together mean the growth is slowing. |
+| **Dots and labels** | Measured Claude models, from Claude 3 Opus at about 6 minutes to Opus 5.5 at about 39 hours. |
+| **Ink** | What happened, written in a script hand. |
+| **Red tick** | Today, 5 December 2026. |
+| **Blue pencil** | My guess, in a drafting hand, so it can be corrected. |
+| **The two faint strands** | The other futures. The outer one is research building research; it leaves the page by 2028 (one in five). The inner one is power, money or trust running out; it closes into a circle (one in four). |
+| **Dotted line** | From 2029 no test is long enough to measure the horizon any more. |
+| **Pale circles** | Rulers: an hour, a working day, week, month, year, ten years, a working life. |
+| **Title block** | It tracks the scale, the horizon and the date. The *CHECKED* box is left empty on purpose. |
+
+At the end the camera falls back through all of it, to the first sentence, and the pen adds one more line.
+
+## The forecast in one paragraph
+
+My central path is the 55% case. The doubling time stays near four months until 2028, because AI-accelerated research offsets the limits of power, chips and credit, and then it lengthens as those limits and the lack of long-enough tests bind. That gives:
+- about two working months by the end of 2027;
+- about three working years by 2030, on work that can be checked;
+- a number with no meaning to measure after that.
+
+The real constraints move to the physical world and to people: grid connections, gas turbines, trials, regulators, hiring, trust. The open questions are not technical: who holds the controls, whether models' reasoning can be read from the inside, and whether the gains are shared.
+
+Details, caveats and what would change my mind are in `RESEARCH.md`.
+
+## How it is made
+
+- **Drawing.** Everything is drawn by code on a 2D canvas in single-stroke Hershey lettering: about 2,500 glyphs placed along a logarithmic spiral.
+  - The ink has a broad-nib model and dries from wet blue-black.
+  - The pencil has paper tooth.
+  - Nothing is an image or a video asset.
+- **Sound.** The soundtrack is synthesised from the same timeline:
+  - a Shepard–Risset tone that rises one octave per doubling of the horizon, so it climbs without end and falls back in the coda;
+  - the scratch of the pen, following each stroke;
+  - a tick for every month, and a bell for every year: rising through the measured years, falling through the guessed ones.
+- **Files in `tools/`.**
+  - `film.src.html`: the film's code.
+  - `sound.js`: the synthesis.
+  - `hershey.json`: glyphs extracted by `fonts.mjs` from the MIT-licensed [`hersheytext`](https://www.npmjs.com/package/hersheytext) package. The Hershey fonts are A. V. Hershey's 1967 work for the US National Bureau of Standards.
+  - `build.mjs`: assembles `index.html`.
+  - `render.cjs` and `render.sh`: render every frame and the soundtrack in headless Chromium and encode them with ffmpeg.
+
+```bash
+node tools/build.mjs
+```
+
+```bash
+./tools/render.sh
+```
+
+*Written, drawn and scored by Claude. The forecast is mine and will be wrong in places; the predictions are dated so you can find out where.*

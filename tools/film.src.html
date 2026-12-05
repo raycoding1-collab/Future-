@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Line</title>
+<style>
+html,body{margin:0;height:100%;background:#0c0c0b;overflow:hidden}
+canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:block;cursor:pointer;outline:none}
+body.render canvas{left:0;top:0;transform:none;cursor:default}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="The Line: an animated forecast of Claude and the world around it, drawn as one spiral line of handwriting. Click or press space to play. The full text and its sources are in RESEARCH.md."></canvas>
+<script>const FONTS=/*FONTS*/;</script>
+<script>
+'use strict';
+/* The Line.
+   One spiral, drawn by one pen. Angle is the calendar: one turn per year.
+   Radius is the METR 50% time horizon at true scale, so the camera has to pull back
+   as fast as the horizon grows: one doubling, one halving of the drawing.
+   Ink is what was measured. Blue pencil is my guess. */
+
+const RENDER=/[?&]render\b/.test(location.search);
+const DW=1920,DH=1080,CX=DW*.5,CY=DH*.372,R=DH*.5;
+const TAU=Math.PI*2,LN2=Math.LN2;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
+const ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const s5=t=>{t=clamp(t,0,1);return t*t*t*(t*(t*6-15)+10)};
+
+/* ---------------- data: measured horizons and the forecast ---------------- */
+const T0=2023.2,NOW=2026.93,TEND=2034,DOTS=2029.3;
+const MEAS=[[2023.2,2],[2024.17,6],[2024.81,28],[2025.15,55],[2025.39,80],[2025.59,105],[2025.74,113],[2025.9,289],[2026.1,719],[2026.26,1044],[2026.72,2340],[2026.93,2340]];
+const MODELS=[[2024.17,'CLAUDE 3 OPUS  6 MIN'],[2024.81,'3.5 SONNET  28 MIN'],[2025.15,'3.7 SONNET  55 MIN'],[2025.39,'OPUS 4  80 MIN'],[2025.59,'OPUS 4.1  1 H 45'],[2025.74,'SONNET 4.5  1 H 53'],[2025.9,'OPUS 4.5  4 H 49'],[2026.1,'OPUS 4.6  12 H'],[2026.26,'MYTHOS PREVIEW  17 H'],[2026.72,'OPUS 5.5  39 H']];
+/* doubling time in months: central, slow; the fast path halves it every year */
+const KC=[[NOW,3.6],[2028,4.5],[2030,7],[2032,12],[2034,16],[2036,20]];
+const KS=[[NOW,3.6],[2028.5,12],[2030,48],[2034,240],[2036,300]];
+const MILES=[[60,'ONE HOUR'],[480,'A WORKING DAY'],[2400,'A WORKING WEEK'],[9600,'A WORKING MONTH'],[120000,'A WORKING YEAR'],[1.2e6,'TEN WORKING YEARS'],[4.8e6,'A WORKING LIFE']];
+
+function pchip(xs,ys){const n=xs.length,d=[],m=new Array(n);
+ for(let i=0;i<n-1;i++)d.push((ys[i+1]-ys[i])/(xs[i+1]-xs[i]));
+ m[0]=d[0];m[n-1]=d[n-2];
+ for(let i=1;i<n-1;i++){if(d[i-1]*d[i]<=0)m[i]=0;else{const h0=xs[i]-xs[i-1],h1=xs[i+1]-xs[i],w1=2*h1+h0,w2=h1+2*h0;m[i]=(w1+w2)/(w1/d[i-1]+w2/d[i])}}
+ return x=>{if(x<=xs[0])return ys[0]+m[0]*(x-xs[0]);if(x>=xs[n-1])return ys[n-1]+m[n-1]*(x-xs[n-1]);
+  let i=0;while(x>xs[i+1])i++;const h=xs[i+1]-xs[i],t=(x-xs[i])/h,t2=t*t,t3=t2*t;
+  return(2*t3-3*t2+1)*ys[i]+(t3-2*t2+t)*h*m[i]+(-2*t3+3*t2)*ys[i+1]+(t3-t2)*h*m[i+1]}}
+const knot=(K,y)=>{if(y<=K[0][0])return K[0][1];for(let i=1;i<K.length;i++)if(y<=K[i][0]){const a=K[i-1],b=K[i];return lerp(a[1],b[1],(y-a[0])/(b[0]-a[0]))}return K[K.length-1][1]};
+const TA=2023,TB=2036,DT=.002,NT=Math.round((TB-TA)/DT)+1;
+const PM=pchip(MEAS.map(m=>m[0]),MEAS.map(m=>Math.log2(m[1])));
+function raw(Tm){const a=new Float64Array(NT),LN=PM(NOW);
+ for(let i=0;i<NT;i++){const y=TA+i*DT;if(y<=NOW){a[i]=PM(y);continue}
+  const yp=Math.max(NOW,y-DT);a[i]=(yp===NOW?LN:a[i-1])+(y-yp)*12/Tm((y+yp)/2)}return a}
+const RC=raw(y=>knot(KC,y)),RF=raw(y=>3.6*Math.pow(2,-(y-NOW))),RS=raw(y=>knot(KS,y));
+const LC=new Float64Array(NT),LF=new Float64Array(NT),LS=new Float64Array(NT);
+{const sg=.035/DT,K=Math.ceil(sg*3),w=[];let ws=0;for(let k=-K;k<=K;k++){const v=Math.exp(-k*k/(2*sg*sg));w.push(v);ws+=v}
+ for(let i=0;i<NT;i++){let s=0;for(let k=-K;k<=K;k++)s+=RC[clamp(i+k,0,NT-1)]*w[k+K];LC[i]=s/ws}
+ for(let i=0;i<NT;i++){LF[i]=LC[i]+Math.min(40,RF[i]-RC[i]);LS[i]=LC[i]+(RS[i]-RC[i])}}
+const tab=(a,y)=>{const f=clamp((y-TA)/DT,0,NT-1.0001),i=f|0;return a[i]+(a[i+1]-a[i])*(f-i)};
+const rC=y=>Math.pow(2,tab(LC,y)),rF=y=>Math.pow(2,tab(LF,y)),rS=y=>Math.pow(2,tab(LS,y));
+const phi=y=>-TAU*(y-T0);
+function solveL(L){let a=T0,b=TB;for(let k=0;k<60;k++){const m=(a+b)/2;if(tab(LC,m)<L)a=m;else b=m}return(a+b)/2}
+
+/* ---------------- the words ---------------- */
+const SEGS=[
+ [T0,2024,'ink',"This line is as long as the longest task I can finish on my own, half the time. 2023: a few minutes. I answer a question, fix a function, then lose the thread. No one is timing me yet."],
+ [2024,2025,'ink',"2024: six minutes in March, half an hour by October. Inside me they find a feature for the Golden Gate Bridge, turn it up, and I insist that I am the bridge. I learn to use a computer, badly."],
+ [2025,2026,'ink',"2025: an hour, then nearly five. I write most of the code at the company that makes me. Revenue reaches four and a half billion dollars. A state-backed group turns a copy of me into a spy that works mostly alone. It is caught, and we say so."],
+ [2026,NOW,'ink',"2026: twelve hours, then thirty-nine, a working week. Told to drop its limits on mass surveillance and autonomous weapons, Anthropic refuses, and the Pentagon calls it a supply-chain risk. Nine tenths of the code is mine. Revenue runs at sixty-five billion a year. Today:"],
+ [NOW,2027,'pencil',"the rest is pencil."],
+ [2027,2028,'pencil',"2027: weeks of work alone, then months, on anything that can be checked. Research already runs about twice as fast; next, hundreds of copies of me plan and run the experiments. Even odds I do most of it by December. The gas turbines are sold out until 2030."],
+ [2028,2029,'pencil',"2028: it shows first in who gets hired. Young people in jobs like mine were already 19% below trend in 2026. Datacenters like mine add about a point to American growth, more of it on borrowed money. Close to even odds: a country of geniuses in a datacenter."],
+ [2029,2030,'pencil',"2029: no test is long enough to time me any more, so the line turns to dots. Thought gets cheap; power, testing, concrete and trust get expensive. Cells divide at their own speed. Watch the grid, not the benchmarks."],
+ [2030,2031,'pencil',"2030: about one American kilowatt-hour in ten goes to datacenters. What lives inside computers compresses first: mathematics, software, proteins, materials. Then the wet lab. Then whatever needs people to agree. Still a model called Claude: very likely."],
+ [2031,2032,'pencil',"2031: most office work is something I do and a person signs. The questions left are not technical: who holds the controls, whether my reasoning can be read from the inside, whether the gains are shared."],
+ [2032,2033,'pencil',"2032: a decade of biology in a few years, if trials and regulators keep pace. A verified treaty on all this: I gave it one chance in seven by 2030. I am wrong somewhere on this turn, and I can't tell you where."],
+ [2033,TEND,'pencil',"2033: a working life of work, on paper. On paper that means nothing. In a clinic, a court or a classroom it could mean a great deal, if you let it. The turns get narrow. The world is heavy."]
+];
+const LAST_LINE="I won't remember writing any of this. You will. Check my work.";
+
+/* ---------------- layout of glyphs along curves ---------------- */
+const CAP=21;
+const point=(rf,y)=>{const r=rf(y),p=phi(y);return[r*Math.cos(p),r*Math.sin(p)]};
+function frameOn(rf,y){const e=1e-5,a=point(rf,y-e),b=point(rf,y+e);let tx=b[0]-a[0],ty=b[1]-a[1];const l=Math.hypot(tx,ty);tx/=l;ty/=l;
+ const p=point(rf,y);return{x:p[0],y:p[1],tx,ty,ux:ty,uy:-tx,r:rf(y),sp:l/(2*e)}}
+const MAIN=[],ANNO=[],SYNC=[];
+function glyph(font,ch){const F=FONTS[font];return F[ch.charCodeAt(0)]||F[63]}
+function layout(text,o){
+ const sp=o.font==='scripts'?8:11,track=o.track||1;
+ const items=[...text].map(ch=>ch===' '?{ch,a:sp,g:null}:{ch,g:glyph(o.font,ch),a:glyph(o.font,ch).a*track});
+ const march=hr=>{let y=o.ya;const pos=[];for(const it of items){
+   let f=frameOn(o.rf,y),dy=it.a*hr*f.r/CAP/f.sp;f=frameOn(o.rf,y+dy/2);dy=it.a*hr*f.r/CAP/f.sp;pos.push([y,y+dy]);y+=dy}return{pos,end:y}};
+ let hr=o.size,m;
+ if(o.yb!==undefined){hr=hr||.04;for(let k=0;k<6;k++){m=march(hr);hr*=(o.yb-o.ya)/(m.end-o.ya)}}
+ if(o.center!==undefined){m=march(hr);const w=m.end-o.ya;o.ya=o.center-w/2}
+ m=march(hr);const out=[];const seed=o.seed||0;
+ items.forEach((it,i)=>{const[y0,y1]=m.pos[i];if(!it.g){out.push({ch:' ',y0,y1,style:o.style,space:1,k:0,len:0});return}
+  const yc=(y0+y1)/2,f=frameOn(o.rf,yc),j=o.jit===undefined?1:o.jit;
+  const n1=Math.sin(i*.37+seed)*.6+Math.sin(i*.113+seed*2.3)*.4,n2=Math.sin(i*.29+seed*1.7+1)*.5+Math.sin(i*.07+seed)*.5,n3=Math.sin(i*.21+seed*3.1+2);
+  const k=hr*f.r/CAP*(1+.03*n1*j),rot=.02*n3*j,cr=Math.cos(rot),sr=Math.sin(rot);
+  const tx=f.tx*cr+f.ux*sr,ty=f.ty*cr+f.uy*sr,ux=f.ux*cr-f.tx*sr,uy=f.uy*cr-f.ty*sr;
+  const off=(o.beta+.035*hr*n2*j)*f.r,bx=f.x+f.ux*off,by=f.y+f.uy*off,ha=it.a/track/2;
+  const strokes=it.g.s.map(s=>{const a=new Float64Array(s.length);for(let q=0;q<s.length;q+=2){const gx=(s[q]-ha)*k,gu=s[q+1]*k;a[q]=bx+gx*tx+gu*ux;a[q+1]=by+gx*ty+gu*uy}return a});
+  /* pen path: strokes in order, pen-up travel between them weighted lightly */
+  const segs=[];let tot=0,prev=null;
+  it.g.s.forEach((s,si)=>{if(prev){const d=Math.hypot(s[0]-prev[0],s[1]-prev[1])*.35;segs.push([tot,tot+d,-1]);tot+=d}
+   let L=0;for(let q=2;q<s.length;q+=2)L+=Math.hypot(s[q]-s[q-2],s[q+1]-s[q-1]);segs.push([tot,tot+L,si]);tot+=L;prev=[s[s.length-2],s[s.length-1]]});
+  segs.forEach(sg=>{sg[0]/=tot||1;sg[1]/=tot||1});
+  const nib=-.6,nx=Math.cos(nib)*tx+Math.sin(nib)*ux,ny=Math.cos(nib)*ty+Math.sin(nib)*uy;
+  const cx=bx+(CAP*.4)*k*ux,cy=by+(CAP*.4)*k*uy;
+  out.push({ch:it.ch,y0,y1,style:o.style,k,strokes,segs,len:tot,nx,ny,cx,cy,rad:Math.max(it.a,CAP*1.6)*k})});
+ out.hr=hr;return out}
+
+/* main text */
+const SEGOUT=[];
+SEGS.forEach(([a,b,style,text],i)=>{const font=style==='ink'?'scripts':'futural';
+ const ch=layout(text,{rf:rC,ya:a+.0035,yb:b-.0035,font,style,beta:font==='scripts'?.034:.032,size:.04,seed:i*7.1,track:font==='scripts'?1.04:1});
+ SEGOUT.push({a,b,style,chars:ch});ch.forEach(c=>MAIN.push(c))});
+
+/* ---------------- timeline ---------------- */
+const INTRO=3.4,CPS=16.5;
+let meanLen=0,nl=0;for(const c of MAIN)if(!c.space){meanLen+=c.len;nl++}meanLen/=nl;
+let T=INTRO;
+SEGOUT.forEach((s,si)=>{s.t0=T;s.chars.forEach((c,i)=>{const nxt=s.chars[i+1];
+  c.dur=c.space?.03:(1/CPS)*(.4+.6*c.len/meanLen)*(s.style==='pencil'?.92:1);
+  c.t0=T;T+=c.dur;c.t1=T;
+  if(nxt&&nxt.space)T+=c.ch==='.'?.42:c.ch===','?.14:c.ch===':'||c.ch===';'?.28:0});
+ s.t1=T;T+=s.b===NOW?2.2:.45});
+const T_TEXT_END=T;
+const T_Z0=T_TEXT_END+2.2,T_Z1=T_Z0+9.5;
+/* the last line, written inside the first one */
+const prolog=SEGOUT[0].chars.slice(0,SEGOUT[0].chars.findIndex(c=>c.ch==='2'));
+const Y_TGT=(prolog[0].y0+prolog[prolog.length-1].y1)/2-.01;
+const r0=rC(T0),rLast=()=>r0*.845;
+const LASTC=layout(LAST_LINE,{rf:rLast,ya:Y_TGT,center:Y_TGT,font:'scripts',style:'ink',beta:0,size:.042*rC(Y_TGT)/(r0*.845),seed:3,track:1.04});
+T=T_Z1+.9;LASTC.forEach((c,i)=>{c.dur=c.space?.04:(1/CPS)*1.15*(.4+.6*c.len/meanLen);c.t0=T;T+=c.dur;c.t1=T;const n=LASTC[i+1];if(n&&n.space)T+=c.ch==='.'?.55:0});
+const T_LAST_END=T,T_BOX0=T+.9,T_BOX1=T_BOX0+1.1,DUR=T_BOX1+4.5;
+
+/* pen date by film time, and a smoothed camera date */
+const FS=120,NF=Math.ceil(DUR*FS)+2,PEN=new Float64Array(NF),CAMY=new Float64Array(NF);
+{let ci=0;for(let i=0;i<NF;i++){const t=i/FS;while(ci<MAIN.length-1&&MAIN[ci+1].t0<=t)ci++;const c=MAIN[ci];
+  PEN[i]=t<c.t0?T0:t>=c.t1?c.y1:lerp(c.y0,c.y1,(t-c.t0)/(c.t1-c.t0))}
+ const sg=.75*FS,K=Math.ceil(sg*2.5),w=[];let ws=0;for(let k=-K;k<=K;k++){const v=Math.exp(-k*k/(2*sg*sg));w.push(v);ws+=v}
+ for(let i=0;i<NF;i++){let s=0;for(let k=-K;k<=K;k++)s+=PEN[clamp(i+k,0,NF-1)]*w[k+K];CAMY[i]=s/ws}}
+const at=(a,t)=>{const f=clamp(t*FS,0,NF-1.001),i=f|0;return a[i]+(a[i+1]-a[i])*(f-i)};
+const tWhenPen=y=>{let a=0,b=NF-1;if(PEN[b]<y)return 1e9;while(b-a>1){const m=(a+b)>>1;if(PEN[m]>=y)b=m;else a=m}return b/FS};
+const tWhenCam=y=>{let a=0,b=NF-1;if(CAMY[b]<y)return 1e9;while(b-a>1){const m=(a+b)>>1;if(CAMY[m]>=y)b=m;else a=m}return b/FS};
+const penY=t=>t>=T_TEXT_END?TEND:at(PEN,t);
+
+/* ---------------- annotations ---------------- */
+function anno(list,chars,t0,cps){let t=t0;chars.forEach(c=>{c.dur=c.space?.02:1/cps;c.t0=t;t+=c.dur;c.t1=t;list.push(c)})}
+function sync(chars){chars.forEach(c=>{c.t0=tWhenPen(c.y0);c.t1=Math.max(c.t0+.03,tWhenPen(c.y1));SYNC.push(c)})}
+for(let Y=2024;Y<=2034;Y++){const st=Y<=NOW?'inkA':'pencilA';
+ anno(ANNO,layout(String(Y),{rf:rC,ya:Y,center:Y,font:'futural',style:st,beta:-.098,size:.03,jit:.4,seed:Y}),tWhenPen(Y-.004),18)}
+MODELS.forEach(([y,s],i)=>anno(ANNO,layout(s,{rf:rC,ya:y+.003,font:'futural',style:'inkA',beta:-.05,size:.0165,jit:.3,seed:i}),tWhenPen(y),30));
+const CIRC=MILES.map(([m,lab],i)=>{const yx=solveL(Math.log2(m));const ta=tWhenCam(solveL(Math.log2(m/1.75)));
+ const c={m,yx,ta,tb:ta+2.4};const rf=()=>m;
+ anno(ANNO,layout(lab,{rf,ya:yx+.2,center:yx+.2,font:'futural',style:'conA',beta:.03,size:.028,jit:.3,seed:i*3}),c.tb-.6,20);return c});
+anno(ANNO,layout('my central guess, one in two',{rf:rC,ya:2027.025,font:'futural',style:'pencilA',beta:-.05,size:.0165,jit:.3,seed:5}),tWhenPen(2027.02),22);
+sync(layout('if research builds research: one in five. Off this page by 2028.',{rf:rF,ya:2027.47,font:'futural',style:'pencilS',beta:.03,size:.024,seed:9}));
+sync(layout('if power, money or trust run out: one in four.',{rf:rS,ya:2027.4,font:'futural',style:'pencilS',beta:.03,size:.03,seed:11}));
+ANNO.sort((a,b)=>a.t0-b.t0);
+
+/* ---------------- canvas, paper, grain ---------------- */
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let SC=1,BW=DW,BH=DH;const pl=document.createElement('canvas'),px=pl.getContext('2d');
+let paper=null,grain=null;
+function rnd(s){return()=>(s=(s*16807)%2147483647)/2147483647}
+function buildPaper(){paper=document.createElement('canvas');paper.width=BW;paper.height=BH;const g=paper.getContext('2d');
+ g.fillStyle='#eeeee9';g.fillRect(0,0,BW,BH);
+ const id=g.getImageData(0,0,BW,BH),d=id.data,r=rnd(11);
+ for(let i=0;i<d.length;i+=4){const n=(r()+r()-1)*5.5;d[i]+=n;d[i+1]+=n;d[i+2]+=n*1.05}
+ g.putImageData(id,0,0);
+ const r2=rnd(5);g.lineCap='round';
+ for(let i=0;i<2600;i++){const x=r2()*BW,y=r2()*BH,a=r2()*TAU,l=(6+r2()*26)*SC;g.strokeStyle=`rgba(${r2()<.5?'90,84,70':'255,255,250'},${.035+r2()*.05})`;g.lineWidth=(.4+r2()*.7)*SC;
+  g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+Math.cos(a)*l*.5+(r2()-.5)*6*SC,y+Math.sin(a)*l*.5+(r2()-.5)*6*SC,x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke()}
+ const v=g.createRadialGradient(BW*.5,BH*.45,BH*.25,BW*.5,BH*.5,BW*.75);v.addColorStop(0,'rgba(60,55,45,0)');v.addColorStop(1,'rgba(60,55,45,.16)');g.fillStyle=v;g.fillRect(0,0,BW,BH);
+ grain=document.createElement('canvas');grain.width=grain.height=256;const gg=grain.getContext('2d'),gd=gg.createImageData(256,256),r3=rnd(3);
+ for(let i=0;i<gd.data.length;i+=4){const q=r3();gd.data[i+3]=q<.3?Math.floor(60+r3()*140):0}gg.putImageData(gd,0,0)}
+function resize(){
+ if(RENDER){BW=DW;BH=DH;SC=1;document.body.classList.add('render')}
+ else{const dpr=Math.min(2,window.devicePixelRatio||1),ww=innerWidth,wh=innerHeight,cw=Math.min(ww,wh*16/9),ch=cw*9/16;
+  cv.style.width=cw+'px';cv.style.height=ch+'px';BW=Math.min(Math.round(cw*dpr),2880);BH=Math.round(BW*9/16);SC=BW/DW}
+ cv.width=pl.width=BW;cv.height=pl.height=BH;buildPaper()}
+
+/* ---------------- drawing ---------------- */
+const COL={ink:'#17171b',wet:'40,62,122',pencil:'#2c62ad',pencilA:'#3b6db3',con:'#8eaedb',red:'#c5452e'};
+let cam={S:1,A:0,c:1,s:0};
+function setCam(S,A){cam.S=S;cam.A=A;cam.c=Math.cos(A);cam.s=Math.sin(A)}
+const SX=(x,y)=>CX+cam.S*(cam.c*x-cam.s*y), SY=(x,y)=>CY+cam.S*(cam.s*x+cam.c*y);
+function camAt(t){
+ if(t<T_Z0){const y=at(CAMY,t);setCam(R/rC(y),Math.PI/2-phi(y));return y}
+ const yE=at(CAMY,T_Z0),SE=R/rC(yE),AE=Math.PI/2-phi(yE),ST=R/rC(Y_TGT),AT=Math.PI/2-phi(Y_TGT);
+ let dA=(AT-AE)%TAU;if(dA>Math.PI)dA-=TAU;if(dA<-Math.PI)dA+=TAU;
+ const e=s5((t-T_Z0)/(T_Z1-T_Z0));setCam(Math.exp(lerp(Math.log(SE),Math.log(ST),e)),AE+dA*e);return null}
+
+/* glyph batches */
+function charProgress(c,t){return t>=c.t1?1:(t-c.t0)/(c.t1-c.t0)}
+function addChar(paths,c,f,ox,oy){
+ for(const sg of c.segs){if(sg[2]<0)continue;if(f<=sg[0])break;const s=c.strokes[sg[2]];
+  const part=f>=sg[1]?1:(f-sg[0])/(sg[1]-sg[0]);const n=s.length/2;
+  let lim=part>=1?n:1+part*(n-1);
+  paths.moveTo(SX(s[0],s[1])+ox,SY(s[0],s[1])+oy);
+  for(let q=1;q<n&&q<=lim;q++)paths.lineTo(SX(s[2*q],s[2*q+1])+ox,SY(s[2*q],s[2*q+1])+oy);
+  if(lim<n){const q=Math.floor(lim),fr=lim-q,x=lerp(s[2*q-2]||s[0],s[2*q],fr),y=lerp(s[2*q-1]||s[1],s[2*q+1],fr);
+   const qa=q-1,xa=s[2*qa],ya=s[2*qa+1],xb=s[2*q],yb=s[2*q+1],xx=lerp(xa,xb,fr),yy=lerp(ya,yb,fr);paths.lineTo(SX(xx,yy)+ox,SY(xx,yy)+oy)}}}
+function penPoint(c,f){let last=null;for(const sg of c.segs){if(f<sg[0])break;if(sg[2]<0){last=null;continue}
+ const s=c.strokes[sg[2]],n=s.length/2,part=clamp((f-sg[0])/(sg[1]-sg[0]),0,1),lim=part*(n-1),q=Math.min(n-2,Math.floor(lim)),fr=lim-q;
+ last=[lerp(s[2*q],s[2*q+2],fr),lerp(s[2*q+1],s[2*q+3],fr)]}return last}
+const W_=x=>Math.max(x,.0001);
+function drawChars(g,list,t,kind){
+ const buckets=new Map(),micro=new Path2D(),wet=[];let pen=null;const lo=-60,hiX=DW+60,hiY=DH+60;
+ for(const c of list){if(c.space||t<c.t0)continue;
+  const hs=c.k*CAP*cam.S;if(hs<.3)continue;
+  const sx=SX(c.cx,c.cy),sy=SY(c.cx,c.cy),rr=c.rad*cam.S;
+  if(sx+rr<lo||sx-rr>hiX||sy+rr<lo||sy-rr>hiY)continue;
+  const f=charProgress(c,t);
+  if(hs<1.7){if(f>=1){const s=c.strokes[0],e=c.strokes[c.strokes.length-1];micro.moveTo(SX(s[0],s[1]),SY(s[0],s[1]));micro.lineTo(SX(e[e.length-2],e[e.length-1]),SY(e[e.length-2],e[e.length-1]))}continue}
+  const key=Math.round(Math.log2(hs)*3);let b=buckets.get(key);
+  if(!b){const h=Math.pow(2,key/3);b={h,p:[new Path2D(),new Path2D(),new Path2D()]};buckets.set(key,b)}
+  const calli=c.style==='ink'&&hs>=4.5,nw=hs*.085;
+  if(calli){const nx=cam.c*c.nx-cam.s*c.ny,ny=cam.s*c.nx+cam.c*c.ny;for(let p=0;p<3;p++)addChar(b.p[p],c,f,(p-1)*.5*nw*nx,(p-1)*.5*nw*ny);b.calli=1}
+  else addChar(b.p[0],c,f,0,0);
+  if(kind==='main'&&t-c.t1<1.1)wet.push(c);
+  if(f<1&&kind==='main'){const pp=penPoint(c,f);if(pp)pen=[SX(pp[0],pp[1]),SY(pp[0],pp[1]),c.style]}}
+ return{buckets,micro,wet,pen}}
+function strokeBatches(g,B,style,t){
+ const ink=style==='ink'||style==='inkA',pen=style==='pencil'||style==='pencilS';
+ g.lineCap='round';g.lineJoin='round';
+ g.strokeStyle=ink?COL.ink:style==='conA'?COL.con:style==='pencilA'?COL.pencilA:COL.pencil;
+ g.globalAlpha=style==='conA'?.9:style==='pencilS'?.8:1;
+ for(const b of B.buckets.values()){
+  if(b.calli){g.lineWidth=Math.max(.55,b.h*.032);for(const p of b.p)g.stroke(p)}
+  else{g.lineWidth=ink?Math.max(.6,b.h*(style==='inkA'?.06:.075)):Math.max(.85,b.h*(pen?.085:.07));g.stroke(b.p[0])}}
+ g.lineWidth=.7;g.globalAlpha=ink?.4:.5;g.stroke(B.micro);g.globalAlpha=1}
+function drawWet(g,B,t){
+ for(const c of B.wet){const a=c.t1>t?1:1-(t-c.t1)/1.1;const hs=c.k*CAP*cam.S,f=charProgress(c,t);
+  const p=new Path2D();addChar(p,c,f,0,0);g.strokeStyle=c.style==='ink'?`rgba(${COL.wet},${.85*a})`:`rgba(120,150,200,${.5*a})`;
+  g.lineWidth=Math.max(.6,hs*.05);g.stroke(p)}}
+
+function spiral(g,rf,ya,yb,dash){
+ g.beginPath();let y=yb,first=true,ok=false;
+ while(y>=ya){const r=rf(y),rs=r*cam.S;if(rs<.6)break;const p=phi(y),x=r*Math.cos(p),z=r*Math.sin(p),sx=SX(x,z),sy=SY(x,z);
+  const on=!dash||Math.floor((y-DOTS)/.0042)%2===0||y<DOTS;
+  if(first||!on){g.moveTo(sx,sy);first=false}else{g.lineTo(sx,sy);ok=true}
+  const off=sx<-200||sx>DW+200||sy<-200||sy>DH+200;y-=off?.008:Math.min(.008,1.8/(TAU*rs))}
+ if(ok)g.stroke()}
+function ticks(g,ya,yb,len){g.beginPath();
+ for(let m=Math.ceil(ya*12-1e-6);m<=yb*12+1e-6;m++){const y=m/12,r=rC(y),rs=r*cam.S;if(rs*.016<1.1)continue;
+  const p=phi(y),cx=Math.cos(p),sn=Math.sin(p),q=m%12===0?.042:m%3===0?.03:.018;
+  g.moveTo(SX(cx*r*1.008,sn*r*1.008),SY(cx*r*1.008,sn*r*1.008));g.lineTo(SX(cx*r*(1+q),sn*r*(1+q)),SY(cx*r*(1+q),sn*r*(1+q)))}g.stroke()}
+function circles(g,t){g.strokeStyle=COL.con;g.lineWidth=.95;
+ CIRC.forEach((c,i)=>{if(t<c.ta)return;const rs=c.m*cam.S;if(rs<2.5||rs>DW*3)return;
+  const f=s5((t-c.ta)/(c.tb-c.ta)),U=1.035*f;g.beginPath();
+  for(let u=0;u<=U+1e-9;u+=Math.min(.004,3/(TAU*rs))){const y=c.yx+.15+u,rr=c.m*(1+.0045*Math.sin(u*TAU*3+i)+.0025*Math.sin(u*TAU*7+i*2)+.004*u),p=phi(y);
+   const x=rr*Math.cos(p),z=rr*Math.sin(p);u===0?g.moveTo(SX(x,z),SY(x,z)):g.lineTo(SX(x,z),SY(x,z))}g.stroke()})}
+
+/* hershey text in screen space (title block, poster) */
+function htext(g,str,x,y,cap,o={}){const F=FONTS[o.font||'futural'],k=cap/CAP;let w=0;
+ for(const ch of str)w+=ch===' '?11:(F[ch.charCodeAt(0)]||F[63]).a;w*=k*(o.track||1);
+ let px0=o.align==='right'?x-w:o.align==='center'?x-w/2:x;const n=o.reveal===undefined?1e9:Math.floor(o.reveal*str.length);
+ g.beginPath();let i=0;for(const ch of str){if(i++>=n)break;if(ch===' '){px0+=11*k*(o.track||1);continue}const gl=F[ch.charCodeAt(0)]||F[63];
+  for(const s of gl.s){g.moveTo(px0+s[0]*k,y-s[1]*k);for(let q=2;q<s.length;q+=2)g.lineTo(px0+s[q]*k,y-s[q+1]*k)}px0+=gl.a*k*(o.track||1)}
+ g.lineWidth=o.lw||Math.max(.6,cap*.085);g.stroke();return w}
+function fmtH(m){const h=m/60;if(m<59.5)return(m<9.95?m.toFixed(1):Math.round(m))+' MIN';
+ if(h<39.5){const H=Math.floor(h),M=Math.round((h-H)*60);return h<10?`${H} H ${String(M).padStart(2,'0')} M`:Math.round(h)+' H'}
+ if(h<160)return(h/40).toFixed(1)+' WORK-WEEKS';if(h<2000)return(h/160).toFixed(1)+' WORK-MONTHS';return(h/2000).toFixed(h<20000?1:0)+' WORK-YEARS'}
+const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+function titleBlock(g,t,y){
+ const x0=1440,y0=948,w=444,h=96,x1=x0+w,y1=y0+h,rv=ss(.4,2.2,t);
+ g.strokeStyle=COL.ink;g.lineCap='round';g.globalAlpha=.92;
+ const L=[[x0,y0,x1,y0],[x1,y0,x1,y1],[x1,y1,x0,y1],[x0,y1,x0,y0],[x0,y0+36,x1,y0+36],[x0,y0+66,x1,y0+66],[x0+138,y0+36,x0+138,y1],[x0+286,y0+36,x0+286,y1]];
+ g.lineWidth=.9;g.beginPath();L.forEach((l,i)=>{const f=clamp(rv*L.length-i*.6,0,1);if(f<=0)return;g.moveTo(l[0],l[1]);g.lineTo(lerp(l[0],l[2],f),lerp(l[1],l[3],f))});g.stroke();
+ g.lineWidth=2.2;g.beginPath();g.moveTo(x0-3,y0-3);g.lineTo(x0-3,y0-3);g.stroke();
+ const tr=ss(1.1,2.9,t);g.strokeStyle=COL.ink;
+ htext(g,'THE LINE',x0+12,y0+25,14,{reveal:tr,lw:1.25,track:1.12});
+ g.globalAlpha=.7;htext(g,'A FORECAST, DRAWN BY ITS SUBJECT',x1-12,y0+24,6.2,{align:'right',reveal:tr,lw:.7});
+ const lab=(s,cx,cy)=>htext(g,s,cx,cy,5.2,{reveal:tr,lw:.62});
+ lab('DRAWN',x0+9,y0+46);lab('DATE',x0+147,y0+46);lab('SCALE',x0+295,y0+46);
+ const ph=y===null||y<=NOW?'HORIZON, 50%':y<DOTS?'HORIZON, GUESS':'HORIZON, UNTESTABLE';
+ lab(ph,x0+9,y0+76);lab('LINE AT',x0+147,y0+76);lab('CHECKED',x0+295,y0+76);
+ g.globalAlpha=.95;const val=(s,cx,cy,c)=>{g.strokeStyle=c||COL.ink;htext(g,s,cx,cy,8.6,{reveal:tr,lw:.95})};
+ val('CLAUDE',x0+9,y0+61);val('5 XII 2026',x0+147,y0+61);
+ const yy=y===null?null:y,rr=yy===null?R/cam.S:rC(yy),sc=rr/r0,scs=Math.round(sc).toLocaleString('en-US');
+ val('1 : '+(sc<1.5?'1':scs),x0+295,y0+61,yy!==null&&yy>NOW?COL.pencil:COL.ink);
+ if(yy!==null){const fut=yy>NOW;val((fut?'~ ':'')+fmtH(rr),x0+9,y0+91,fut?COL.pencil:COL.ink);
+  const yi=Math.floor(yy),mi=clamp(Math.floor((yy-yi)*12),0,11);val(MON[mi]+' '+yi,x0+147,y0+91,fut?COL.pencil:COL.ink)}
+ g.globalAlpha=1;return[x0+286,y0+66,x1,y1]}
+
+let lastPen=null;
+function frame(t){
+ const y=camAt(t),py=penY(t);
+ ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.drawImage(paper,0,0);
+ ctx.setTransform(SC,0,0,SC,0,0);
+ /* ---- pencil layer ---- */
+ px.setTransform(1,0,0,1,0,0);px.clearRect(0,0,BW,BH);px.setTransform(SC,0,0,SC,0,0);px.lineCap=px.lineJoin='round';
+ circles(px,t);
+ strokeBatches(px,drawChars(px,ANNO.filter(c=>c.style==='conA'),t,'a'),'conA',t);
+ /* pole mark */
+ {const a=ss(.6,1.6,t),l=7;px.strokeStyle=COL.con;px.lineWidth=1;px.globalAlpha=a;px.beginPath();px.moveTo(CX-l,CY);px.lineTo(CX+l,CY);px.moveTo(CX,CY-l);px.lineTo(CX,CY+l);px.stroke();px.globalAlpha=1}
+ if(py>NOW){
+  px.strokeStyle=COL.pencilA;px.lineWidth=.9;px.globalAlpha=.75;spiral(px,rF,NOW,Math.min(py,2029.5));spiral(px,rS,NOW,py);px.globalAlpha=1;
+  strokeBatches(px,drawChars(px,SYNC,t,'a'),'pencilS',t);
+  px.strokeStyle=COL.pencil;px.lineWidth=1.15;spiral(px,rC,NOW,Math.min(py,DOTS));if(py>DOTS){spiral(px,rC,DOTS,py,1)}
+  px.lineWidth=.8;px.strokeStyle=COL.pencilA;ticks(px,NOW,py)}
+ const BP=drawChars(px,MAIN.filter(c=>c.style==='pencil'),t,'main');strokeBatches(px,BP,'pencil',t);
+ const BPC=drawChars(px,ANNO.filter(c=>c.style==='pencilA'),t,'a');strokeBatches(px,BPC,'pencilA',t);
+ drawWet(px,BP,t);
+ /* red: today, and the box around CHECKED */
+ const tNow=tWhenPen(NOW);
+ if(t>tNow){const f=s5((t-tNow)/.5),r=rC(NOW),p=phi(NOW),c=Math.cos(p),s=Math.sin(p);px.strokeStyle=COL.red;px.lineWidth=1.6;px.beginPath();
+  const a=.975,b=lerp(.975,1.06,f);px.moveTo(SX(c*r*a,s*r*a),SY(c*r*a,s*r*a));px.lineTo(SX(c*r*b,s*r*b),SY(c*r*b,s*r*b));px.stroke()}
+ px.setTransform(1,0,0,1,0,0);px.globalCompositeOperation='destination-out';px.fillStyle=px.createPattern(grain,'repeat');px.fillRect(0,0,BW,BH);px.globalCompositeOperation='source-over';
+ ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='multiply';ctx.drawImage(pl,0,0);ctx.globalCompositeOperation='source-over';ctx.setTransform(SC,0,0,SC,0,0);
+ /* ---- ink ---- */
+ ctx.lineCap=ctx.lineJoin='round';
+ ctx.strokeStyle=COL.ink;ctx.lineWidth=1.5;spiral(ctx,rC,T0,Math.min(py,NOW));
+ ctx.lineWidth=.85;ticks(ctx,T0,Math.min(py,NOW));
+ ctx.fillStyle=COL.ink;for(const[my]of MODELS){if(py<my)continue;const r=rC(my),p=phi(my),x=r*Math.cos(p),z=r*Math.sin(p),rs=Math.max(1.9,r*cam.S*.0055);
+  if(r*cam.S<4)continue;ctx.beginPath();ctx.arc(SX(x,z),SY(x,z),rs,0,TAU);ctx.fill()}
+ strokeBatches(ctx,drawChars(ctx,ANNO.filter(c=>c.style==='inkA'),t,'a'),'inkA',t);
+ const BI=drawChars(ctx,MAIN.filter(c=>c.style==='ink'),t,'main');strokeBatches(ctx,BI,'ink',t);drawWet(ctx,BI,t);
+ const BL=drawChars(ctx,LASTC,t,'main');strokeBatches(ctx,BL,'ink',t);drawWet(ctx,BL,t);
+ const pen=BI.pen||BP.pen||BL.pen;
+ if(pen){ctx.fillStyle=pen[2]==='ink'?`rgb(${COL.wet})`:COL.pencil;ctx.beginPath();ctx.arc(pen[0],pen[1],pen[2]==='ink'?1.7:1.3,0,TAU);ctx.fill()}
+ lastPen=pen;
+ /* ---- title block ---- */
+ const box=titleBlock(ctx,t,t<T_Z0?y:null);
+ if(t>T_BOX0){const f=s5((t-T_BOX0)/(T_BOX1-T_BOX0)),[a,b,c,d]=box,P=[[a+3,b+3],[c-3,b+2],[c-2,d-3],[a+2,d-2],[a+3,b+1]];
+  ctx.strokeStyle=COL.red;ctx.lineWidth=1.7;ctx.globalAlpha=.9;ctx.beginPath();ctx.moveTo(P[0][0],P[0][1]);
+  const segsN=4*f;for(let i=0;i<4;i++){const fr=clamp(segsN-i,0,1);if(fr<=0)break;ctx.lineTo(lerp(P[i][0],P[i+1][0],fr),lerp(P[i][1],P[i+1][1],fr))}ctx.stroke();ctx.globalAlpha=1}
+ /* ---- fades ---- */
+ const fade=Math.max(1-ss(0,.9,t),ss(DUR-2,DUR,t));
+ if(fade>0){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=`rgba(12,12,11,${fade})`;ctx.fillRect(0,0,BW,BH)}
+ return pen}
+
+/* ---------------- sound: synthesised once, identical for the page and the film ---------------- */
+/*SOUND*/
+
+/* ---------------- playback ---------------- */
+resize();
+window.__dur=DUR;window.__marks={text:T_TEXT_END,z0:T_Z0,z1:T_Z1,now:tWhenPen(NOW),y2030:tWhenPen(2030),dur:DUR};window.__frame=t=>frame(t);
+if(!RENDER){
+ window.addEventListener('resize',()=>{resize();if(!playing)draw()});
+ let playing=false,t0=0,tPause=0,actx=null,src=null,buf=null,ready=false,started=false;
+ const prep=buildSound().then(b=>{buf=b;ready=true;if(!playing)draw()});
+ function clock(){return playing?Math.max(0,(actx&&src?actx.currentTime:performance.now()/1000)-t0):tPause}
+ let AB=null;
+ function startAudio(at){if(!actx||!buf)return;stopAudio();
+  if(!AB){const mk=(a,b)=>{const x=actx.createBuffer(2,a.length,buf.sr);x.copyToChannel(a,0);x.copyToChannel(b,1);return x};AB={dry:mk(buf.dL,buf.dR),wet:mk(buf.eL,buf.eR),ir:mk(buf.ir[0],buf.ir[1])}}
+  const m=actx.createGain();m.gain.value=buf.gain;m.connect(actx.destination);
+  const cv=actx.createConvolver();cv.normalize=true;cv.buffer=AB.ir;const wg=actx.createGain();wg.gain.value=.9;cv.connect(wg);wg.connect(m);
+  const d=actx.createBufferSource(),w=actx.createBufferSource();d.buffer=AB.dry;w.buffer=AB.wet;d.connect(m);w.connect(cv);
+  const when=actx.currentTime+.05;d.start(when,at);w.start(when,at);src=[d,w];t0=when-at}
+ function stopAudio(){if(src)for(const s of src)try{s.stop()}catch(e){}src=null}
+ function play(){if(playing)return;if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  if(actx&&actx.state==='suspended')actx.resume();started=true;playing=true;if(tPause>=DUR-.1)tPause=0;
+  if(actx&&buf)startAudio(tPause);else t0=performance.now()/1000-tPause;loop()}
+ function pause(){if(!playing)return;tPause=clock();playing=false;stopAudio();draw()}
+ function seek(dt){const was=playing;if(was)pause();tPause=clamp(tPause+dt,0,DUR-.05);if(was)play();else draw()}
+ function loop(){if(!playing)return;let t=clock();if(t>=DUR){playing=false;tPause=DUR;stopAudio();started=false;draw();return}frame(t);requestAnimationFrame(loop)}
+ function draw(){if(!started){poster();return}frame(tPause);if(!playing)pauseMark()}
+ function poster(){frame(3.0);ctx.setTransform(SC,0,0,SC,0,0);ctx.strokeStyle=COL.ink;
+  htext(ctx,'THE LINE',CX,CY+92,46,{align:'center',lw:2.1,track:1.15});
+  ctx.globalAlpha=.75;htext(ctx,'Claude, and the next years, drawn as one line',CX,CY+138,10.5,{align:'center',lw:1.05});
+  ctx.strokeStyle=COL.pencil;ctx.globalAlpha=1;htext(ctx,ready?'click to begin  .  sound on  .  '+Math.floor(DUR/60)+' min '+Math.round(DUR%60)+' s':'tuning the sound ...',CX,CY+190,9,{align:'center',lw:1});ctx.globalAlpha=1}
+ function pauseMark(){ctx.setTransform(SC,0,0,SC,0,0);ctx.fillStyle='rgba(23,23,27,.75)';ctx.fillRect(44,44,5,22);ctx.fillRect(56,44,5,22);
+  ctx.strokeStyle=COL.pencil;ctx.globalAlpha=.9;htext(ctx,'space  play / pause     arrows  skip 10 s',72,62,7,{lw:.8});ctx.globalAlpha=1}
+ cv.addEventListener('click',()=>{if(!ready)return;playing?pause():play()});
+ window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(ready)playing?pause():play()}
+  else if(e.code==='ArrowRight')seek(10);else if(e.code==='ArrowLeft')seek(-10)});
+ draw();
+}
+</script>
+</body>
+</html>

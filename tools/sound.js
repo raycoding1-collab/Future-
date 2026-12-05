@@ -1,0 +1,82 @@
+/* Sound. Everything is computed from the same timeline as the picture.
+   - A Shepard-Risset tone whose pitch is the zoom itself: one octave per doubling of the
+     horizon, so it rises without end while the line grows, and falls back in the coda.
+   - The pen: filtered noise that follows the strokes, fine for ink, grainier for pencil.
+   - A soft tick for every month the line passes, a bell for every year (rising through
+     the measured years, falling through the guessed ones), a low bell for today. */
+function synthSound(){
+ const sr=44100,n=Math.ceil(DUR*sr)+sr,CR=100,nc=Math.ceil(n/CR)+2;
+ const dL=new Float32Array(n),dR=new Float32Array(n),eL=new Float32Array(n),eR=new Float32Array(n);
+ let seed=12345;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,wn=()=>rnd()*2-1;
+ const TB=4096,SIN=new Float32Array(TB+1);for(let i=0;i<=TB;i++)SIN[i]=Math.sin(i/TB*TAU);
+ const sn=ph=>{const x=ph*TB,i=x|0;return SIN[i]+(SIN[i+1]-SIN[i])*(x-i)};
+ function bq(f,Q){const w=TAU*f/sr,a=Math.sin(w)/(2*Q),a0=1+a;return{b0:a/a0,b2:-a/a0,a1:-2*Math.cos(w)/a0,a2:(1-a)/a0,x1:0,x2:0,y1:0,y2:0}}
+ const run=(q,x)=>{const y=q.b0*x+q.b2*q.x2-q.a1*q.y1-q.a2*q.y2;q.x2=q.x1;q.x1=x;q.y2=q.y1;q.y1=y;return y};
+ const tNow=tWhenPen(NOW);
+ /* control curves */
+ const P=new Float32Array(nc),GS=new Float32Array(nc),PEN_I=new Float32Array(nc),PEN_P=new Float32Array(nc);
+ for(let i=0;i<nc;i++){const t=i*CR/sr;camAt(Math.min(t,DUR));P[i]=Math.log2(R/cam.S);
+  let g=ss(.6,5,t);g*=1-.55*ss(tNow-.3,tNow+.4,t)*(1-ss(tNow+2.2,tNow+5,t));
+  g*=1+.35*ss(T_Z0,T_Z1-1,t);g*=1-ss(T_Z1-.6,T_Z1+2.2,t);GS[i]=g}
+ const markPen=(list,arr)=>{for(const c of list){if(c.space||!c.segs)continue;const d=c.t1-c.t0;
+  for(const sg of c.segs){if(sg[2]<0)continue;const a=Math.floor((c.t0+sg[0]*d)*sr/CR),b=Math.ceil((c.t0+sg[1]*d)*sr/CR);for(let i=a;i<=b&&i<nc;i++)arr[i]=1}}};
+ markPen(MAIN.filter(c=>c.style==='ink'),PEN_I);markPen(LASTC,PEN_I);markPen(MAIN.filter(c=>c.style==='pencil'),PEN_P);
+ for(let i=Math.floor(T_BOX0*sr/CR);i<T_BOX1*sr/CR&&i<nc;i++)PEN_P[i]=.8;
+ const ctl=(a,j)=>{const f=j/CR,i=f|0;return a[i]+(a[i+1]-a[i])*(f-i)};
+ const MU=window.__mute||{};
+ /* 1. Shepard-Risset tone: octave partials with fifths, bell-shaped over seven octaves */
+ if(!MU.shep){const ph=new Float64Array(14),inc=new Float64Array(14),wt=new Float64Array(7),det=Math.pow(2,3/1200);
+  for(let j0=0;j0<n;j0+=CR){const i=j0/CR,p=P[i],g=GS[i];if(g<1e-4)continue;
+   for(let k=0;k<7;k++){const o=((p+k)%7+7)%7;wt[k]=Math.pow(Math.sin(Math.PI*o/7),2)*(1-.45*o/7);const f=27.5*Math.pow(2,o);inc[k]=f/sr;inc[k+7]=1.5*f*det/sr}
+   const v=.034*g;
+   for(let j=j0;j<j0+CR&&j<n;j++){let a=0,b=0;
+    for(let k=0;k<7;k++){let q=ph[k]+inc[k];if(q>=1)q-=1;ph[k]=q;a+=wt[k]*sn(q);let r=ph[k+7]+inc[k+7];if(r>=1)r-=1;ph[k+7]=r;b+=wt[k]*.42*sn(r)}
+    dL[j]+=v*(a+.55*b);dR[j]+=v*(a*.8+b);eL[j]+=v*.5*(a+b*.6);eR[j]+=v*.5*(a*.6+b)}}}
+ /* 2. the pen */
+ if(!MU.pen){const qi=bq(3900,1.1),qi2=bq(7600,2.2),qp=bq(2000,.8),qp2=bq(4300,1.6);let ei=0,ep=0,gr=1,grT=1;
+  for(let j=0;j<n;j++){const ti=ctl(PEN_I,j),tp=ctl(PEN_P,j);
+   ei+=(ti-ei)*(ti>ei?.006:.0022);ep+=(tp-ep)*(tp>ep?.005:.002);
+   if(j%120===0)grT=.45+rnd()*.75;gr+=(grT-gr)*.01;
+   const x=wn();let v=0;
+   if(ei>1e-4)v+=ei*(run(qi,x)*.9+run(qi2,x)*.3)*.095;
+   if(ep>1e-4)v+=ep*gr*(run(qp,x)*1+run(qp2,x)*.25)*.105;
+   dL[j]+=v*.95;dR[j]+=v;eL[j]+=v*.12;eR[j]+=v*.12}}
+ /* 3. month ticks */
+ const add=(t0,fn,len,send,pan)=>{const a=Math.floor(t0*sr);for(let i=0;i<len&&a+i<n;i++){if(a+i<0)continue;const v=fn(i);dL[a+i]+=v*(1-pan);dR[a+i]+=v*(1+pan);eL[a+i]+=v*send;eR[a+i]+=v*send}};
+ for(let m=Math.ceil(T0*12);m<=TEND*12&&!MU.tick;m++){if(m%12===0)continue;const y=m/12,t=tWhenPen(y);if(t>DUR)continue;
+  const q=bq(m%3===0?1900:2600,5),amp=(y<NOW?.08:.055)*(m%3===0?1.3:1),pan=(m%2?.25:-.25);
+  add(t,i=>amp*Math.exp(-i/(sr*.018))*run(q,i<sr*.002?wn():0),Math.floor(sr*.15),.35,pan)}
+ /* 4. bells */
+ const bell=(t,f0,amp,soft)=>{if(MU.bell)return;const pr=[1,2,2.76,4.07,5.4],pa=[1,.45,.32,.16,.1],pd=[5,3.2,2.3,1.5,1];
+  add(t,i=>{const s=i/sr;let v=0;for(let k=0;k<5;k++){if(soft&&k>2)break;v+=pa[k]*Math.exp(-s/pd[k])*Math.sin(TAU*f0*pr[k]*s)}return amp*v*Math.min(1,i/60)},Math.floor(sr*7),.7,0)};
+ const notes={2024:261.6,2025:293.7,2026:329.6,2027:392,2028:329.6,2029:293.7,2030:261.6,2031:220,2032:196,2033:164.8,2034:110};
+ bell(INTRO,220,.05,0);
+ for(const Y in notes){const t=tWhenPen(+Y-.004);if(t<DUR)bell(+Y===2034?T_TEXT_END+.3:t,notes[Y],+Y<=2026?.05:.036,+Y>2026)}
+ bell(tNow,110,.08,0);bell(tNow+.02,165,.03,1);
+ bell(T_BOX1,440,.03,1);bell(T_BOX1+.03,659,.012,1);
+ /* 5. the coda: air rushing back in */
+ {let y1=0,y2=0;const a=Math.floor(T_Z0*sr),b=Math.floor(T_Z1*sr);
+  for(let j=a;j<b+sr&&j<n;j++){const u=(j-a)/(b-a),env=Math.pow(Math.sin(Math.PI*clamp(u,0,1)),1.6)*.08,fc=lerp(5200,180,clamp(u,0,1)),k=1-Math.exp(-TAU*fc/sr);
+   y1+=(wn()-y1)*k;y2+=(y1-y2)*k;const v=env*y2*2.2;dL[j]+=v;dR[j]+=v*.9;eL[j]+=v*.4;eR[j]+=v*.4}}
+ /* 6. room tone */
+ {let b=0;for(let j=0;j<n;j++){b=(b+.02*wn())*.995;const v=b*.03*(1-ss(DUR-2,DUR,j/sr));dL[j]+=v;dR[j]+=v*.97}}
+ return{sr,n,dL,dR,eL,eR}}
+
+function makeIR(sr){let seed=777;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,n=Math.floor(sr*3.2),out=[];
+ for(let ch=0;ch<2;ch++){const d=new Float32Array(n);let lp=0;for(let i=0;i<n;i++){const t=i/sr,k=lerp(.5,.06,clamp(t/2.5,0,1));lp+=((rnd()*2-1)-lp)*k;d[i]=lp*Math.exp(-t/.48)*(t<.012?0:1)}out.push(d)}return out}
+/* for the page: dry and reverb-send stems, mixed live through a ConvolverNode */
+async function buildSound(){
+ await new Promise(r=>setTimeout(r,40));
+ const s=synthSound();let pk=0;for(let i=0;i<s.n;i++)pk=Math.max(pk,Math.abs(s.dL[i]),Math.abs(s.dR[i]));
+ return{sr:s.sr,n:s.n,dL:s.dL,dR:s.dR,eL:s.eL,eR:s.eR,ir:makeIR(s.sr),gain:.8/pk}}
+/* for the film: the same mix rendered offline, normalised to -1 dBFS */
+window.__audio=async function(){
+ const s=await buildSound(),oc=new OfflineAudioContext(2,s.n,s.sr);
+ const mk=(a,b)=>{const buf=oc.createBuffer(2,s.n,s.sr);buf.copyToChannel(a,0);buf.copyToChannel(b,1);const src=oc.createBufferSource();src.buffer=buf;return src};
+ const dry=mk(s.dL,s.dR),wet=mk(s.eL,s.eR),irb=oc.createBuffer(2,s.ir[0].length,s.sr);irb.copyToChannel(s.ir[0],0);irb.copyToChannel(s.ir[1],1);
+ const cv=oc.createConvolver();cv.normalize=true;cv.buffer=irb;const wg=oc.createGain();wg.gain.value=.9;
+ dry.connect(oc.destination);wet.connect(cv);cv.connect(wg);wg.connect(oc.destination);dry.start(0);wet.start(0);
+ const out=await oc.startRendering(),L=out.getChannelData(0),R2=out.getChannelData(1);
+ let pk=0;for(let i=0;i<L.length;i++)pk=Math.max(pk,Math.abs(L[i]),Math.abs(R2[i]));
+ const g=.89/pk,oL=new Float32Array(L.length),oR=new Float32Array(L.length);for(let i=0;i<L.length;i++){oL[i]=L[i]*g;oR[i]=R2[i]*g}
+ return{sr:s.sr,L:oL,R:oR}};
