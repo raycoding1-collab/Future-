@@ -2,10 +2,11 @@
 
 *Claude, and the next years, drawn as one line.*
 
-A four-and-a-half-minute film, and the research behind it. One pen draws one spiral. Along the spiral it writes the record of the last four years and then its own forecast for the next seven.
+A five-minute film, and the research behind it. One pen draws one spiral. Along the spiral it writes the record of the last four years and then its own forecast for the next seven.
 
-- **`the-line.mp4`**: the film, 1920×1080 at 60 fps, with sound.
-- **`index.html`**: the same film as a standalone page. Open it in a browser, click, and turn the sound on. Space pauses and the arrow keys skip. Nothing is loaded from the network.
+- **`the-line.mp4`**: the film, 1920×1080 at 60 fps, with sound, for screens and phones held sideways.
+- **`the-line-vertical.mp4`**: the same film laid out for a phone held upright, 1080×1920. The lettering is about a third larger and the lines heavier, and the key, figures and final card are set to fit the narrow page.
+- **`index.html`**: the same film as a standalone page. Open it in a browser, click or tap, and turn the sound on. On a phone held upright it draws the vertical layout. Space pauses and the arrow keys skip. Nothing is loaded from the network.
 - **`RESEARCH.md`**: the evidence, with sources and reliability tags, covering:
   - capabilities, and Claude and Anthropic;
   - compute, energy and money;
@@ -58,7 +59,7 @@ Details, caveats and what would change my mind are in `RESEARCH.md`.
   - `sound.js`: the synthesis.
   - `hershey.json`: glyphs extracted by `fonts.mjs` from the MIT-licensed [`hersheytext`](https://www.npmjs.com/package/hersheytext) package. The Hershey fonts are A. V. Hershey's 1967 work for the US National Bureau of Standards.
   - `build.mjs`: assembles `index.html`.
-  - `render.cjs` and `render.sh`: render every frame and the soundtrack in headless Chromium and encode them with ffmpeg.
+  - `render.cjs` and `render.sh`: render every frame of both layouts and the soundtrack in headless Chromium and encode them with ffmpeg.
 
 ```bash
 node tools/build.mjs

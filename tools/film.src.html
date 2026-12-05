@@ -22,7 +22,9 @@ body.render canvas{left:0;top:0;transform:none;cursor:default}
    Ink is what was measured. Blue pencil is my guess. */
 
 const RENDER=/[?&]render\b/.test(location.search);
-const DW=1920,DH=1080,CX=DW*.5,CY=DH*.16,R=DH*.75;
+/* two layouts on one timeline: 16:9 for screens, 9:16 for phones held upright */
+const VERT=/[?&]v\b/.test(location.search)||(!RENDER&&!/[?&]h\b/.test(location.search)&&innerHeight>innerWidth*1.15);
+const DW=VERT?1080:1920,DH=VERT?1920:1080,CX=DW*.5,CY=VERT?365:DH*.16,R=VERT?1050:DH*.75,DEL=VERT?.4:0,LW=VERT?1.5:1;
 const TAU=Math.PI*2,LN2=Math.LN2;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
 const ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
@@ -117,13 +119,13 @@ SEGS.forEach(([a,b,style,text],i)=>{const font=style==='ink'?'scripts':'futural'
  SEGOUT.push({a,b,style,chars:ch});ch.forEach(c=>MAIN.push(c))});
 
 /* ---------------- timeline ---------------- */
-const INTRO=12.5,CPS=13;
+const INTRO=15,CPS=12;
 let meanLen=0,nl=0;for(const c of MAIN)if(!c.space){meanLen+=c.len;nl++}meanLen/=nl;
 let T=INTRO;
 SEGOUT.forEach((s,si)=>{s.t0=T;s.chars.forEach((c,i)=>{const nxt=s.chars[i+1];
   c.dur=c.space?.03:(1/CPS)*(.4+.6*c.len/meanLen)*(s.style==='pencil'?.92:1);
   c.t0=T;T+=c.dur;c.t1=T;
-  if(nxt&&nxt.space)T+=c.ch==='.'?.7:c.ch===','?.2:c.ch===':'||c.ch===';'?.42:0});
+  if(nxt&&nxt.space)T+=c.ch==='.'?.8:c.ch===','?.25:c.ch===':'||c.ch===';'?.42:0});
  s.t1=T;T+=s.b===NOW?2.2:.45});
 const T_TEXT_END=T;
 const T_Z0=T_TEXT_END+2.2,T_Z1=T_Z0+9.5;
@@ -133,12 +135,12 @@ const Y_TGT=(prolog[0].y0+prolog[prolog.length-1].y1)/2-.01;
 const r0=rC(T0),rLast=()=>r0*.845;
 const LASTC=layout(LAST_LINE,{rf:rLast,ya:Y_TGT,center:Y_TGT,font:'scripts',style:'ink',beta:0,size:.042*rC(Y_TGT)/(r0*.845),seed:3,track:1.04});
 T=T_Z1+.9;LASTC.forEach((c,i)=>{c.dur=c.space?.04:(1/CPS)*1.15*(.4+.6*c.len/meanLen);c.t0=T;T+=c.dur;c.t1=T;const n=LASTC[i+1];if(n&&n.space)T+=c.ch==='.'?.55:0});
-const T_LAST_END=T,T_BOX0=T+.9,T_BOX1=T_BOX0+1.1,T_CARD0=T_BOX1+2.6,DUR=T_CARD0+22;
+const T_LAST_END=T,T_BOX0=T+.9,T_BOX1=T_BOX0+1.1,T_CARD0=T_BOX1+2.6,DUR=T_CARD0+31;
 /* the key, drafted before the line starts; and the forecast said plainly at the end */
-const KEY=[[1.0,1.6,'HOW TO READ THIS DRAWING',9,'h'],[1.7,3.1,'ONE TURN OF THE LINE IS ONE YEAR.',15,'i'],
- [3.2,5.6,'ITS DISTANCE FROM THE CENTRE: THE LONGEST TASK I CAN FINISH ALONE, HALF THE TIME (METR).',15,'i'],
- [5.7,7.5,'EACH TIME THAT DOUBLES, THE WHOLE DRAWING SHRINKS BY HALF.',15,'i'],
- [7.6,8.6,'INK IS WHAT WAS MEASURED.',15,'i'],[8.7,9.7,'BLUE PENCIL IS MY GUESS.',15,'p']];
+const KEY=[[1.0,1.6,'HOW TO READ THIS DRAWING',9,'h'],[1.8,3.2,'ONE TURN OF THE LINE IS ONE YEAR.',15,'i'],
+ [3.6,6.4,'ITS DISTANCE FROM THE CENTRE: THE LONGEST TASK I CAN FINISH ALONE, HALF THE TIME (METR).',15,'i'],
+ [6.8,8.8,'EACH TIME THAT DOUBLES, THE WHOLE DRAWING SHRINKS BY HALF.',15,'i'],
+ [9.2,10.2,'INK IS WHAT WAS MEASURED.',15,'i'],[10.4,11.4,'BLUE PENCIL IS MY GUESS.',15,'p']];
 const CARD=[['MY FORECAST, PLAINLY',10,'h'],
  ['Most likely, 1 in 2: weeks of work done alone in 2027, years of it by 2030,',15,'p'],
  ['then slower, as power, money and the limits of testing start to bind.',15,'p'],
@@ -163,11 +165,11 @@ function anno(list,chars,t0,cps){let t=t0;chars.forEach(c=>{c.dur=c.space?.02:1/
 function sync(chars){chars.forEach(c=>{c.t0=tWhenPen(c.y0);c.t1=Math.max(c.t0+.03,tWhenPen(c.y1));SYNC.push(c)})}
 for(let Y=2024;Y<=2034;Y++){const st=Y<=NOW?'inkA':'pencilA';
  anno(ANNO,layout(String(Y),{rf:rC,ya:Y,center:Y,font:'futural',style:st,beta:-.098,size:.03,jit:.4,seed:Y}),tWhenPen(Y-.004),18)}
-MODELS.forEach(([y,s],i)=>anno(ANNO,layout(s,{rf:rC,ya:y+.003,font:'futural',style:'inkA',beta:-.05,size:.0165,jit:.3,seed:i}),tWhenPen(y),30));
+MODELS.forEach(([y,s],i)=>anno(ANNO,layout(s,{rf:rC,ya:y+.003,font:'futural',style:'inkA',beta:-.05,size:VERT?.02:.0165,jit:.3,seed:i}),tWhenPen(y),30));
 const CIRC=MILES.map(([m,lab],i)=>{const yx=solveL(Math.log2(m));const ta=tWhenCam(solveL(Math.log2(m/1.75)));
  const c={m,yx,ta,tb:ta+2.4};const rf=()=>m;
  anno(ANNO,layout(lab,{rf,ya:yx+.2,center:yx+.2,font:'futural',style:'conA',beta:.03,size:.028,jit:.3,seed:i*3}),c.tb-.6,20);return c});
-anno(ANNO,layout('my central guess, one in two',{rf:rC,ya:2027.025,font:'futural',style:'pencilA',beta:-.05,size:.0165,jit:.3,seed:5}),tWhenPen(2027.02),22);
+anno(ANNO,layout('my central guess, one in two',{rf:rC,ya:2027.025,font:'futural',style:'pencilA',beta:-.05,size:VERT?.02:.0165,jit:.3,seed:5}),tWhenPen(2027.02),22);
 sync(layout('if research builds research: one in five. Off this page by 2028.',{rf:rF,ya:2027.47,font:'futural',style:'pencilS',beta:.03,size:.024,seed:9}));
 sync(layout('if power, money or trust run out: one in four.',{rf:rS,ya:2027.4,font:'futural',style:'pencilS',beta:.03,size:.03,seed:11}));
 ANNO.sort((a,b)=>a.t0-b.t0);
@@ -190,8 +192,8 @@ function buildPaper(){paper=document.createElement('canvas');paper.width=BW;pape
  for(let i=0;i<gd.data.length;i+=4){const q=r3();gd.data[i+3]=q<.3?Math.floor(60+r3()*140):0}gg.putImageData(gd,0,0)}
 function resize(){
  if(RENDER){BW=DW;BH=DH;SC=1;document.body.classList.add('render')}
- else{const dpr=Math.min(2,window.devicePixelRatio||1),ww=innerWidth,wh=innerHeight,cw=Math.min(ww,wh*16/9),ch=cw*9/16;
-  cv.style.width=cw+'px';cv.style.height=ch+'px';BW=Math.min(Math.round(cw*dpr),2880);BH=Math.round(BW*9/16);SC=BW/DW}
+ else{const dpr=Math.min(2,window.devicePixelRatio||1),ww=innerWidth,wh=innerHeight,ar=DH/DW,cw=Math.min(ww,wh/ar),ch=cw*ar;
+  cv.style.width=cw+'px';cv.style.height=ch+'px';BW=Math.min(Math.round(cw*dpr),VERT?1620:2880);BH=Math.round(BW*ar);SC=BW/DW}
  cv.width=pl.width=BW;cv.height=pl.height=BH;buildPaper()}
 
 /* ---------------- drawing ---------------- */
@@ -200,8 +202,8 @@ let cam={S:1,A:0,c:1,s:0};
 function setCam(S,A){cam.S=S;cam.A=A;cam.c=Math.cos(A);cam.s=Math.sin(A)}
 const SX=(x,y)=>CX+cam.S*(cam.c*x-cam.s*y), SY=(x,y)=>CY+cam.S*(cam.s*x+cam.c*y);
 function camAt(t){
- if(t<T_Z0){const y=at(CAMY,t);setCam(R/rC(y),Math.PI/2-phi(y));return y}
- const yE=at(CAMY,T_Z0),SE=R/rC(yE),AE=Math.PI/2-phi(yE),ST=.78*R/rC(Y_TGT),AT=Math.PI/2-phi(Y_TGT);
+ if(t<T_Z0){const y=at(CAMY,t);setCam(R/rC(y),Math.PI/2-phi(y)-DEL);return y}
+ const yE=at(CAMY,T_Z0),SE=R/rC(yE),AE=Math.PI/2-phi(yE)-DEL,ST=(VERT?.56:.78)*R/rC(Y_TGT),AT=Math.PI/2-phi(Y_TGT);
  let dA=(AT-AE)%TAU;if(dA>Math.PI)dA-=TAU;if(dA<-Math.PI)dA+=TAU;
  const e=s5((t-T_Z0)/(T_Z1-T_Z0));setCam(Math.exp(lerp(Math.log(SE),Math.log(ST),e)),AE+dA*e);return null}
 
@@ -241,9 +243,9 @@ function strokeBatches(g,B,style,t){
  g.strokeStyle=ink?COL.ink:style==='conA'?COL.con:style==='pencilA'?COL.pencilA:COL.pencil;
  g.globalAlpha=style==='conA'?.9:style==='pencilS'?.8:1;
  for(const b of B.buckets.values()){
-  if(b.calli){g.lineWidth=Math.max(.55,b.h*.032);for(const p of b.p)g.stroke(p)}
-  else{g.lineWidth=ink?Math.max(.6,b.h*(style==='inkA'?.06:.075)):Math.max(.85,b.h*(pen?.085:.07));g.stroke(b.p[0])}}
- g.lineWidth=.7;g.globalAlpha=ink?.4:.5;g.stroke(B.micro);g.globalAlpha=1}
+  if(b.calli){g.lineWidth=Math.max(.55*LW,b.h*.032);for(const p of b.p)g.stroke(p)}
+  else{g.lineWidth=ink?Math.max(.6*LW,b.h*(style==='inkA'?.06:.075)):Math.max(.85*LW,b.h*(pen?.085:.07));g.stroke(b.p[0])}}
+ g.lineWidth=.7*LW;g.globalAlpha=ink?.4:.5;g.stroke(B.micro);g.globalAlpha=1}
 function drawWet(g,B,t){
  for(const c of B.wet){const a=c.t1>t?1:1-(t-c.t1)/1.1;const hs=c.k*CAP*cam.S,f=charProgress(c,t);
   const p=new Path2D();addChar(p,c,f,0,0);g.strokeStyle=c.style==='ink'?`rgba(${COL.wet},${.85*a})`:`rgba(120,150,200,${.5*a})`;
@@ -260,7 +262,7 @@ function ticks(g,ya,yb,len){g.beginPath();
  for(let m=Math.ceil(ya*12-1e-6);m<=yb*12+1e-6;m++){const y=m/12,r=rC(y),rs=r*cam.S;if(rs*.016<1.1)continue;
   const p=phi(y),cx=Math.cos(p),sn=Math.sin(p),q=m%12===0?.042:m%3===0?.03:.018;
   g.moveTo(SX(cx*r*1.008,sn*r*1.008),SY(cx*r*1.008,sn*r*1.008));g.lineTo(SX(cx*r*(1+q),sn*r*(1+q)),SY(cx*r*(1+q),sn*r*(1+q)))}g.stroke()}
-function circles(g,t){g.strokeStyle=COL.con;g.lineWidth=.95;
+function circles(g,t){g.strokeStyle=COL.con;g.lineWidth=.95*LW;
  CIRC.forEach((c,i)=>{if(t<c.ta)return;const rs=c.m*cam.S;if(rs<2.5||rs>DW*3)return;
   const f=s5((t-c.ta)/(c.tb-c.ta)),U=1.035*f;g.beginPath();
   for(let u=0;u<=U+1e-9;u+=Math.min(.004,3/(TAU*rs))){const y=c.yx+.15+u,rr=c.m*(1+.0045*Math.sin(u*TAU*3+i)+.0025*Math.sin(u*TAU*7+i*2)+.004*u),p=phi(y);
@@ -277,8 +279,10 @@ function fmtH(m){const h=m/60;if(m<59.5)return(m<9.95?m.toFixed(1):Math.round(m)
  if(h<39.5){const H=Math.floor(h),M=Math.round((h-H)*60);return h<10?`${H} H ${String(M).padStart(2,'0')} M`:Math.round(h)+' H'}
  if(h<160)return(h/40).toFixed(1)+' WORK-WEEKS';if(h<2000)return(h/160).toFixed(1)+' WORK-MONTHS';return(h/2000).toFixed(h<20000?1:0)+' WORK-YEARS'}
 const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-function titleBlock(g,t,y){
- const x0=1440,y0=948,w=444,h=96,x1=x0+w,y1=y0+h,rv=ss(.4,2.2,t);
+const TBL=VERT?{x:356,y:1700,k:1.52}:{x:1440,y:948,k:1};
+function titleBlock(g,t,y){g.save();g.translate(TBL.x,TBL.y);g.scale(TBL.k,TBL.k);
+ const x0=0,y0=0,w=444,h=96,x1=x0+w,y1=y0+h,rv=ss(.4,2.2,t);
+ {const k=TBL.k*SC,X=Math.round((TBL.x-6)*SC),Y=Math.round((TBL.y-6)*SC),Wd=Math.round((w+12)*k),Hd=Math.round((h+12)*k);g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=rv;g.drawImage(paper,X,Y,Wd,Hd,X,Y,Wd,Hd);g.restore()}
  g.strokeStyle=COL.ink;g.lineCap='round';g.globalAlpha=.92;
  const L=[[x0,y0,x1,y0],[x1,y0,x1,y1],[x1,y1,x0,y1],[x0,y1,x0,y0],[x0,y0+36,x1,y0+36],[x0,y0+66,x1,y0+66],[x0+138,y0+36,x0+138,y1],[x0+286,y0+36,x0+286,y1]];
  g.lineWidth=.9;g.beginPath();L.forEach((l,i)=>{const f=clamp(rv*L.length-i*.6,0,1);if(f<=0)return;g.moveTo(l[0],l[1]);g.lineTo(lerp(l[0],l[2],f),lerp(l[1],l[3],f))});g.stroke();
@@ -296,23 +300,37 @@ function titleBlock(g,t,y){
  val('1 : '+(sc<1.5?'1':scs),x0+295,y0+61,yy!==null&&yy>NOW?COL.pencil:COL.ink);
  if(yy!==null){const fut=yy>NOW;val((fut?'~ ':'')+fmtH(rr),x0+9,y0+91,fut?COL.pencil:COL.ink);
   const yi=Math.floor(yy),mi=clamp(Math.floor((yy-yi)*12),0,11);val(MON[mi]+' '+yi,x0+147,y0+91,fut?COL.pencil:COL.ink)}
- g.globalAlpha=1;return[x0+286,y0+66,x1,y1]}
+ if(t>T_BOX0){const f=s5((t-T_BOX0)/(T_BOX1-T_BOX0)),a=x0+286,b=y0+66,c=x1,d=y1,P=[[a+3,b+3],[c-3,b+2],[c-2,d-3],[a+2,d-2],[a+3,b+1]];
+  g.strokeStyle=COL.red;g.lineWidth=1.7;g.globalAlpha=.9;g.beginPath();g.moveTo(P[0][0],P[0][1]);
+  const segsN=4*f;for(let i=0;i<4;i++){const fr=clamp(segsN-i,0,1);if(fr<=0)break;g.lineTo(lerp(P[i][0],P[i+1][0],fr),lerp(P[i][1],P[i+1][1],fr))}g.stroke()}
+ g.globalAlpha=1;g.restore()}
 
 function fmtLong(m){const h=m/60;if(m<59.5)return(m<9.95?m.toFixed(1):Math.round(m))+' MINUTES';if(h<1.5)return'AN HOUR';if(h<39.5)return Math.round(h)+' HOURS';
  if(h<160)return(h/40).toFixed(1)+' WORKING WEEKS';if(h<2000)return(h/160).toFixed(1)+' WORKING MONTHS';return(h/2000).toFixed(h<20000?1:0)+' WORKING YEARS'}
+const ROL=VERT?{x:60,y:1530,yc:60,mc:19,y2:1590,hc:25,y3:1628,tc:15}:{x:58,y:1000,yc:40,mc:12,y2:1032,hc:11,y3:1052,tc:7};
 function readout(g,t,y){const a=ss(INTRO-.6,INTRO+1.2,t)*(1-ss(T_Z0-1.2,T_Z0,t));if(a<=0||y===null)return;
- const fut=y>NOW,col=fut?COL.pencil:COL.ink,yi=Math.floor(y),mi=clamp(Math.floor((y-yi)*12),0,11);g.globalAlpha=a;g.strokeStyle=col;
- const w=htext(g,String(yi),58,1000,40,{lw:1.7,track:1.08});htext(g,MON[mi],58+w+14,1000,12,{lw:1.1});
+ const O=ROL,fut=y>NOW,col=fut?COL.pencil:COL.ink,yi=Math.floor(y),mi=clamp(Math.floor((y-yi)*12),0,11);g.globalAlpha=a;g.strokeStyle=col;
+ const w=htext(g,String(yi),O.x,O.y,O.yc,{lw:O.yc*.0425,track:1.08});htext(g,MON[mi],O.x+w+O.yc*.35,O.y,O.mc,{lw:O.mc*.092});
  const r=rC(y),tag=y<=NOW?'MEASURED':y<DOTS?'MY GUESS':'MY GUESS, NO LONGER MEASURABLE';
- htext(g,(fut?'~ ':'')+fmtLong(r)+' OF WORK, ALONE',58,1032,11,{lw:1.1});g.globalAlpha=a*.7;htext(g,tag,58,1052,7,{lw:.8});g.globalAlpha=1}
+ htext(g,(fut?'~ ':'')+fmtLong(r)+' OF WORK, ALONE',O.x,O.y2,O.hc,{lw:O.hc*.1});g.globalAlpha=a*.7;htext(g,tag,O.x,O.y3,O.tc,{lw:O.tc*.115});g.globalAlpha=1}
 let POSTER=false;
-function keyText(g,t){if(POSTER)return;const a=1-ss(11,12.3,t);if(a<=0||t<KEY[0][0])return;let yy=430;
- for(const[k0,k1,str,cap,st]of KEY){const rv=clamp((t-k0)/(k1-k0),0,1);g.globalAlpha=a*(st==='h'?.7:1);g.strokeStyle=st==='p'?COL.pencil:COL.ink;
-  if(rv>0)htext(g,str,CX,yy,cap,{align:'center',reveal:rv,lw:st==='h'?.9:1.35,track:1.06});yy+=st==='h'?44:st==='i'&&str.startsWith('INK')?36:48}g.globalAlpha=1}
+function hwidth(str,cap,track){const F=FONTS.futural;let w=0;for(const ch of str)w+=ch===' '?11:(F[ch.charCodeAt(0)]||F[63]).a;return w*cap/CAP*(track||1)}
+function wrapT(str,cap,mw,track){const out=[];let cur='';for(const wd of str.split(' ')){const nx=cur?cur+' '+wd:wd;if(cur&&hwidth(nx,cap,track)>mw){out.push(cur);cur=wd}else cur=nx}if(cur)out.push(cur);return out}
+/* a block of centred lines revealed left to right as one string */
+function para(g,str,yy,cap,rv,o,adv){const L=wrapT(str,cap,VERT?960:1e9,o.track);let done=0;
+ for(const ln of L){const r=clamp((rv*str.length-done)/ln.length,0,1);done+=ln.length+1;if(r>0)htext(g,ln,CX,yy,cap,Object.assign({align:'center',reveal:r},o));yy+=adv}return yy}
+const KL=VERT?{y:610,k:2}:{y:430,k:1};
+function keyText(g,t){if(POSTER)return;const a=1-ss(13.2,14.5,t);if(a<=0||t<KEY[0][0])return;let yy=KL.y;
+ for(const[k0,k1,str,c0,st]of KEY){const cap=c0*KL.k,rv=clamp((t-k0)/(k1-k0),0,1);g.globalAlpha=a*(st==='h'?.7:1);g.strokeStyle=st==='p'?COL.pencil:COL.ink;
+  const o={lw:(st==='h'?.9:1.35)*KL.k,track:1.06};
+  if(VERT)yy=para(g,str,yy+cap,cap,rv,o,cap*1.45)-cap*(st==='h'?.3:.85);else yy=para(g,str,yy,cap,rv,o,st==='h'?44:st==='i'&&str.startsWith('INK')?36:48)}g.globalAlpha=1}
+const CL=VERT?{y:600,k:1.85}:{y:360,k:1};
 function card(g,t){const e=ss(T_CARD0,T_CARD0+1.3,t);if(e<=0)return;g.globalAlpha=e;g.setTransform(1,0,0,1,0,0);g.drawImage(paper,0,0);g.setTransform(SC,0,0,SC,0,0);
- let yy=360,tt=T_CARD0+1.4;for(const[str,cap,st]of CARD){if(str.startsWith('Faster')||str.startsWith('What')||st==='f')yy+=18;const d=str.length/40,rv=clamp((t-tt)/d,0,1);tt+=d+.35;
-  g.strokeStyle=st==='p'?COL.pencil:COL.ink;g.globalAlpha=e*(st==='h'?.75:1);if(rv>0)htext(g,str,CX,yy,cap,{align:'center',reveal:rv,lw:st==='h'?1:st==='f'?.9:1.35,track:st==='p'?1:1.08});
-  yy+=st==='h'?66:46}
+ let yy=CL.y,tt=T_CARD0+1.4;for(const[str,c0,st]of CARD){const cap=c0*CL.k;if(str.startsWith('Faster')||str.startsWith('What')||st==='f')yy+=VERT?cap*.8:18;
+  const d=str.length/30,rv=clamp((t-tt)/d,0,1);tt+=d+.45;
+  g.strokeStyle=st==='p'?COL.pencil:COL.ink;g.globalAlpha=e*(st==='h'?.75:1);
+  const o={lw:(st==='h'?1:st==='f'?.9:1.35)*CL.k,track:st==='p'?1:1.08};
+  if(VERT)yy=para(g,str,yy+cap,cap,rv,o,cap*1.45)-cap*(st==='h'?.2:.85);else yy=para(g,str,yy,cap,rv,o,st==='h'?66:46)}
  g.globalAlpha=1}
 let lastPen=null;
 function frame(t){
@@ -324,38 +342,35 @@ function frame(t){
  circles(px,t);
  strokeBatches(px,drawChars(px,ANNO.filter(c=>c.style==='conA'),t,'a'),'conA',t);
  /* pole mark */
- {const a=ss(.6,1.6,t),l=7;px.strokeStyle=COL.con;px.lineWidth=1;px.globalAlpha=a;px.beginPath();px.moveTo(CX-l,CY);px.lineTo(CX+l,CY);px.moveTo(CX,CY-l);px.lineTo(CX,CY+l);px.stroke();px.globalAlpha=1}
+ {const a=ss(.6,1.6,t),l=7;px.strokeStyle=COL.con;px.lineWidth=LW;px.globalAlpha=a;px.beginPath();px.moveTo(CX-l,CY);px.lineTo(CX+l,CY);px.moveTo(CX,CY-l);px.lineTo(CX,CY+l);px.stroke();px.globalAlpha=1}
  if(py>NOW){
-  px.strokeStyle=COL.pencilA;px.lineWidth=.9;px.globalAlpha=.75;spiral(px,rF,NOW,Math.min(py,2029.5));spiral(px,rS,NOW,py);px.globalAlpha=1;
+  px.strokeStyle=COL.pencilA;px.lineWidth=.9*LW;px.globalAlpha=.75;spiral(px,rF,NOW,Math.min(py,2029.5));spiral(px,rS,NOW,py);px.globalAlpha=1;
   strokeBatches(px,drawChars(px,SYNC,t,'a'),'pencilS',t);
-  px.strokeStyle=COL.pencil;px.lineWidth=1.15;spiral(px,rC,NOW,Math.min(py,DOTS));if(py>DOTS){spiral(px,rC,DOTS,py,1)}
-  px.lineWidth=.8;px.strokeStyle=COL.pencilA;ticks(px,NOW,py)}
+  px.strokeStyle=COL.pencil;px.lineWidth=1.15*LW;spiral(px,rC,NOW,Math.min(py,DOTS));if(py>DOTS){spiral(px,rC,DOTS,py,1)}
+  px.lineWidth=.8*LW;px.strokeStyle=COL.pencilA;ticks(px,NOW,py)}
  const BP=drawChars(px,MAIN.filter(c=>c.style==='pencil'),t,'main');strokeBatches(px,BP,'pencil',t);
  const BPC=drawChars(px,ANNO.filter(c=>c.style==='pencilA'),t,'a');strokeBatches(px,BPC,'pencilA',t);
  drawWet(px,BP,t);
  /* red: today, and the box around CHECKED */
  const tNow=tWhenPen(NOW);
- if(t>tNow){const f=s5((t-tNow)/.5),r=rC(NOW),p=phi(NOW),c=Math.cos(p),s=Math.sin(p);px.strokeStyle=COL.red;px.lineWidth=1.6;px.beginPath();
+ if(t>tNow){const f=s5((t-tNow)/.5),r=rC(NOW),p=phi(NOW),c=Math.cos(p),s=Math.sin(p);px.strokeStyle=COL.red;px.lineWidth=1.6*LW;px.beginPath();
   const a=.975,b=lerp(.975,1.06,f);px.moveTo(SX(c*r*a,s*r*a),SY(c*r*a,s*r*a));px.lineTo(SX(c*r*b,s*r*b),SY(c*r*b,s*r*b));px.stroke()}
  px.setTransform(1,0,0,1,0,0);px.globalCompositeOperation='destination-out';px.fillStyle=px.createPattern(grain,'repeat');px.fillRect(0,0,BW,BH);px.globalCompositeOperation='source-over';
  ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='multiply';ctx.drawImage(pl,0,0);ctx.globalCompositeOperation='source-over';ctx.setTransform(SC,0,0,SC,0,0);
  /* ---- ink ---- */
  ctx.lineCap=ctx.lineJoin='round';
- ctx.strokeStyle=COL.ink;ctx.lineWidth=1.5;spiral(ctx,rC,T0,Math.min(py,NOW));
- ctx.lineWidth=.85;ticks(ctx,T0,Math.min(py,NOW));
- ctx.fillStyle=COL.ink;for(const[my]of MODELS){if(py<my)continue;const r=rC(my),p=phi(my),x=r*Math.cos(p),z=r*Math.sin(p),rs=Math.max(1.9,r*cam.S*.0055);
+ ctx.strokeStyle=COL.ink;ctx.lineWidth=1.5*LW;spiral(ctx,rC,T0,Math.min(py,NOW));
+ ctx.lineWidth=.85*LW;ticks(ctx,T0,Math.min(py,NOW));
+ ctx.fillStyle=COL.ink;for(const[my]of MODELS){if(py<my)continue;const r=rC(my),p=phi(my),x=r*Math.cos(p),z=r*Math.sin(p),rs=Math.max(1.9*LW,r*cam.S*.0055);
   if(r*cam.S<4)continue;ctx.beginPath();ctx.arc(SX(x,z),SY(x,z),rs,0,TAU);ctx.fill()}
  strokeBatches(ctx,drawChars(ctx,ANNO.filter(c=>c.style==='inkA'),t,'a'),'inkA',t);
  const BI=drawChars(ctx,MAIN.filter(c=>c.style==='ink'),t,'main');strokeBatches(ctx,BI,'ink',t);drawWet(ctx,BI,t);
  const BL=drawChars(ctx,LASTC,t,'main');strokeBatches(ctx,BL,'ink',t);drawWet(ctx,BL,t);
  const pen=BI.pen||BP.pen||BL.pen;
- if(pen){ctx.fillStyle=pen[2]==='ink'?`rgb(${COL.wet})`:COL.pencil;ctx.beginPath();ctx.arc(pen[0],pen[1],pen[2]==='ink'?1.7:1.3,0,TAU);ctx.fill()}
+ if(pen){ctx.fillStyle=pen[2]==='ink'?`rgb(${COL.wet})`:COL.pencil;ctx.beginPath();ctx.arc(pen[0],pen[1],(pen[2]==='ink'?1.7:1.3)*LW,0,TAU);ctx.fill()}
  lastPen=pen;
  /* ---- title block ---- */
- const box=titleBlock(ctx,t,t<T_Z0?y:null);
- if(t>T_BOX0){const f=s5((t-T_BOX0)/(T_BOX1-T_BOX0)),[a,b,c,d]=box,P=[[a+3,b+3],[c-3,b+2],[c-2,d-3],[a+2,d-2],[a+3,b+1]];
-  ctx.strokeStyle=COL.red;ctx.lineWidth=1.7;ctx.globalAlpha=.9;ctx.beginPath();ctx.moveTo(P[0][0],P[0][1]);
-  const segsN=4*f;for(let i=0;i<4;i++){const fr=clamp(segsN-i,0,1);if(fr<=0)break;ctx.lineTo(lerp(P[i][0],P[i+1][0],fr),lerp(P[i][1],P[i+1][1],fr))}ctx.stroke();ctx.globalAlpha=1}
+titleBlock(ctx,t,t<T_Z0?y:null);
  readout(ctx,t,t<T_Z0?y:null);keyText(ctx,t);card(ctx,t);
  /* ---- fades ---- */
  const fade=Math.max(1-ss(0,.9,t),ss(DUR-2,DUR,t));
@@ -389,11 +404,12 @@ if(!RENDER){
  function loop(){if(!playing)return;let t=clock();if(t>=DUR){playing=false;tPause=DUR;stopAudio();started=false;draw();return}frame(t);requestAnimationFrame(loop)}
  function draw(){if(!started){poster();return}frame(tPause);if(!playing)pauseMark()}
  function poster(){POSTER=true;frame(3.0);POSTER=false;ctx.setTransform(SC,0,0,SC,0,0);ctx.strokeStyle=COL.ink;
-  htext(ctx,'THE LINE',CX,CY+92,46,{align:'center',lw:2.1,track:1.15});
-  ctx.globalAlpha=.75;htext(ctx,'Claude, and the next years, drawn as one line',CX,CY+138,10.5,{align:'center',lw:1.05});
-  ctx.strokeStyle=COL.pencil;ctx.globalAlpha=1;htext(ctx,ready?'click to begin  .  sound on  .  '+Math.floor(DUR/60)+' min '+Math.round(DUR%60)+' s':'tuning the sound ...',CX,CY+190,9,{align:'center',lw:1});ctx.globalAlpha=1}
- function pauseMark(){ctx.setTransform(SC,0,0,SC,0,0);ctx.fillStyle='rgba(23,23,27,.75)';ctx.fillRect(44,44,5,22);ctx.fillRect(56,44,5,22);
-  ctx.strokeStyle=COL.pencil;ctx.globalAlpha=.9;htext(ctx,'space  play / pause     arrows  skip 10 s',72,62,7,{lw:.8});ctx.globalAlpha=1}
+  const Y=VERT?[820,900,975]:[CY+92,CY+138,CY+190],k=VERT?1.6:1;
+  htext(ctx,'THE LINE',CX,Y[0],46*k,{align:'center',lw:2.1*k,track:1.15});
+  ctx.globalAlpha=.75;htext(ctx,'Claude, and the next years, drawn as one line',CX,Y[1],10.5*k*1.1,{align:'center',lw:1.05*k});
+  ctx.strokeStyle=COL.pencil;ctx.globalAlpha=1;htext(ctx,ready?(VERT?'tap':'click')+' to begin  .  sound on  .  '+Math.floor(DUR/60)+' min '+Math.round(DUR%60)+' s':'tuning the sound ...',CX,Y[2],9*k,{align:'center',lw:k});ctx.globalAlpha=1}
+ function pauseMark(){const k=VERT?1.8:1;ctx.setTransform(SC*k,0,0,SC*k,0,0);ctx.fillStyle='rgba(23,23,27,.75)';ctx.fillRect(44,44,5,22);ctx.fillRect(56,44,5,22);
+  ctx.strokeStyle=COL.pencil;ctx.globalAlpha=.9;htext(ctx,VERT?'tap  play / pause':'space  play / pause     arrows  skip 10 s',72,62,7,{lw:.8});ctx.globalAlpha=1}
  cv.addEventListener('click',()=>{if(!ready)return;playing?pause():play()});
  window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(ready)playing?pause():play()}
   else if(e.code==='ArrowRight')seek(10);else if(e.code==='ArrowLeft')seek(-10)});

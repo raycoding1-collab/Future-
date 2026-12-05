@@ -1,6 +1,6 @@
 // Renders the film exactly as the page draws it: every frame by its film time, the
 // soundtrack from the same synthesis, then muxes both with ffmpeg.
-// usage: node tools/render.cjs out.mp4 [fps] [--audio-only | --video-only --from s --to s]
+// usage: node tools/render.cjs out.mp4 [fps] [--vertical] [--audio-only | --video-only --from s --to s]
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const fs = require('fs'), path = require('path');
@@ -8,10 +8,11 @@ const args = process.argv.slice(2);
 const out = path.resolve(args.find(a => a.endsWith('.mp4')) || 'the-line.mp4');
 const fps = +(args.find(a => /^\d+$/.test(a)) || 30);
 const opt = k => { const i = args.indexOf(k); return i >= 0 ? +args[i + 1] : undefined };
-const page_url = 'file://' + path.resolve(__dirname, '../index.html') + '?render';
+const V = args.includes('--vertical');
+const page_url = 'file://' + path.resolve(__dirname, '../index.html') + (V ? '?render&v' : '?render');
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: V ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
   page.on('pageerror', e => console.error('page error', e));
   await page.goto(page_url);
   const dur = await page.evaluate(() => window.__dur);
