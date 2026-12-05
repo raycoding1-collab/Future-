@@ -2,7 +2,7 @@
 
 *Claude, and the next years, drawn as one line.*
 
-A three-minute film, and the research behind it. One pen draws one spiral. Along the spiral it writes the record of the last four years and then its own forecast for the next seven.
+A four-minute film, and the research behind it. One pen draws one spiral. Along the spiral it writes the record of the last four years and then its own forecast for the next seven.
 
 - **`the-line.mp4`**: the film, 1920×1080 at 60 fps, with sound.
 - **`index.html`**: the same film as a standalone page. Open it in a browser, click, and turn the sound on. Space pauses and the arrow keys skip. Nothing is loaded from the network.

@@ -117,13 +117,13 @@ SEGS.forEach(([a,b,style,text],i)=>{const font=style==='ink'?'scripts':'futural'
  SEGOUT.push({a,b,style,chars:ch});ch.forEach(c=>MAIN.push(c))});
 
 /* ---------------- timeline ---------------- */
-const INTRO=3.4,CPS=16.5;
+const INTRO=3.4,CPS=13;
 let meanLen=0,nl=0;for(const c of MAIN)if(!c.space){meanLen+=c.len;nl++}meanLen/=nl;
 let T=INTRO;
 SEGOUT.forEach((s,si)=>{s.t0=T;s.chars.forEach((c,i)=>{const nxt=s.chars[i+1];
   c.dur=c.space?.03:(1/CPS)*(.4+.6*c.len/meanLen)*(s.style==='pencil'?.92:1);
   c.t0=T;T+=c.dur;c.t1=T;
-  if(nxt&&nxt.space)T+=c.ch==='.'?.42:c.ch===','?.14:c.ch===':'||c.ch===';'?.28:0});
+  if(nxt&&nxt.space)T+=c.ch==='.'?.7:c.ch===','?.2:c.ch===':'||c.ch===';'?.42:0});
  s.t1=T;T+=s.b===NOW?2.2:.45});
 const T_TEXT_END=T;
 const T_Z0=T_TEXT_END+2.2,T_Z1=T_Z0+9.5;
@@ -189,7 +189,7 @@ function setCam(S,A){cam.S=S;cam.A=A;cam.c=Math.cos(A);cam.s=Math.sin(A)}
 const SX=(x,y)=>CX+cam.S*(cam.c*x-cam.s*y), SY=(x,y)=>CY+cam.S*(cam.s*x+cam.c*y);
 function camAt(t){
  if(t<T_Z0){const y=at(CAMY,t);setCam(R/rC(y),Math.PI/2-phi(y));return y}
- const yE=at(CAMY,T_Z0),SE=R/rC(yE),AE=Math.PI/2-phi(yE),ST=R/rC(Y_TGT),AT=Math.PI/2-phi(Y_TGT);
+ const yE=at(CAMY,T_Z0),SE=R/rC(yE),AE=Math.PI/2-phi(yE),ST=.78*R/rC(Y_TGT),AT=Math.PI/2-phi(Y_TGT);
  let dA=(AT-AE)%TAU;if(dA>Math.PI)dA-=TAU;if(dA<-Math.PI)dA+=TAU;
  const e=s5((t-T_Z0)/(T_Z1-T_Z0));setCam(Math.exp(lerp(Math.log(SE),Math.log(ST),e)),AE+dA*e);return null}
 
