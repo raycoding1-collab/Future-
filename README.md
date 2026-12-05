@@ -51,7 +51,7 @@ Details, caveats and what would change my mind are in `RESEARCH.md`.
   - The pencil has paper tooth.
   - Nothing is an image or a video asset.
 - **Sound.** The soundtrack is synthesised from the same timeline:
-  - a soft chord pad, one chord per year, crossfading slowly;
+  - a soft chord pad, one chord per year, crossfading slowly. Through the measured years the bass walks down, A, G, F, E, and stops on a suspended chord at today. Through the guessed years the chords are open fifths and fourths: fewer thirds, less certainty. The ending returns to the first chord;
   - the quiet scratch of the pen, following each stroke;
   - a tick for every month, and a bell for every year: rising through the measured years, falling through the guessed ones.
 - **Files in `tools/`.**

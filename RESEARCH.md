@@ -8,7 +8,7 @@ Everything the film says about the past is drawn from here, and the forecast at 
 **[S]** means reputable secondary reporting of a primary source I could not open in full.
 **[U]** means a single source or an aggregator. Treat [U] figures as indicative, not settled.
 
-Research ran through web search, which often returned summaries rather than full documents. Figures I could not trace to a primary source carry [S] or [U]. Section 10 lists the gaps I could not close.
+Research ran through web search, which often returned summaries rather than full documents. Figures I could not trace to a primary source carry [S] or [U]. Section 10 says where the evidence is thinnest.
 
 ---
 
@@ -121,6 +121,15 @@ Research ran through web search, which often returned summaries rather than full
   - Actual shipments were "trivial", because Beijing restricted imports, and Nvidia says it has stopped shipping H200s to China.
   - Blackwell remains banned for export to China.
   - On 21 Nov 2026 Treasury Secretary Bessent said no further restrictions were needed.
+- **Nuclear for datacentres** [S: Data Center Knowledge, TechSpot, NGA]
+  - The near-term deals are restarts and life extensions of existing reactors, not new ones:
+    - Microsoft and Constellation's Crane Clean Energy Center (Three Mile Island 1) aims to return to service around 2027.
+    - Google and NextEra are restarting Duane Arnold in Iowa.
+    - Talen's Susquehanna plant supplies an AWS campus.
+  - In January 2026 Meta announced agreements with three nuclear companies for up to 6.6 GW by 2035, including a 20-year deal for Constellation's Clinton plant.
+  - Small modular reactors arrive later: Google and Kairos target up to 500 MW by 2035, the first unit around 2030; Amazon is backing X-energy.
+  - None of the restarted reactors was generating yet when I checked, and only one SMR design (NuScale) holds NRC approval.
+  - Nuclear does not solve the 2027–2030 crunch: gas turbines and grid connections do, or don't.
 
 ## 4. The economy and work
 
@@ -145,6 +154,11 @@ Research ran through web search, which often returned summaries rather than full
 - **Robotics.** About 38,000 humanoids shipped year-to-date, 78–97% of them from Chinese makers [S: Counterpoint].
   - Deployments are mostly proofs of concept.
   - General-purpose household robots are not here.
+- **Robot foundation models** [S: Google DeepMind, Epoch AI, ABI Research; mostly company claims]
+  - Google DeepMind released Gemini Robotics 2 on 30 Jul 2026, with whole-body control for humanoids.
+  - Physical Intelligence's π models, Figure's Helix and NVIDIA's GR00T are the other main lines.
+  - Figure called 2026 its "Deployment Year One" and reported its 10,000th robot in March 2026.
+  - Independent evaluation is scarce. The gap between a demo and a robot that works a full shift, unsupervised, is where robotics now sits.
 
 ## 6. Safety, alignment and security
 
@@ -180,6 +194,11 @@ Research ran through web search, which often returned summaries rather than full
 **China** [S: CAISI, Epoch, CSIS]
 - The best Chinese open-weight models trail the US frontier by about 7–8 months; Kimi K3 has about 2.8T parameters.
 - Open weights mean diffusion at near-zero cost, which no export control reaches.
+- Chips are the binding constraint [S: Epoch AI, SemiAnalysis, Bloomberg via Tom's Hardware; estimates conflict]:
+  - Huawei reportedly planned up to 1.6 million Ascend dies for 2026.
+  - Epoch AI estimates about 1.5 million chips, under 4% of Nvidia's AI compute.
+  - SemiAnalysis puts SMIC's 7 nm-class capacity at about 60k wafers a month in 2026; Ascend needs only a fraction of it.
+  - High-bandwidth memory is the tighter bottleneck: CXMT's HBM output was still small at the start of 2026.
 
 **Competitors** [S/U]
 - OpenAI released GPT-5.6 in July 2026, and a GPT-6 Astra product page exists.
@@ -198,7 +217,12 @@ Research ran through web search, which often returned summaries rather than full
 - **Datacentres next door.** 66–71% of Americans oppose a data centre near them (Gallup; ABC/Washington Post/Ipsos); one UMass poll found only 11% support [S].
 - **General mood.** 70% are more worried than excited (NBC), and 81% want more regulation [S].
 - **Where the friction is.** Electricity bills, water and land use make the opposition local and concrete.
-- **Education.** I could not complete research on learning outcomes; see section 10.
+- **Education** [P: working papers and preprints, not yet peer reviewed]
+  - Randomized trials in 2026 are mixed:
+    - In a Google DeepMind and Eedi trial in 10 UK schools (1,179 students), the AI tutor matched expert human tutors at fixing mistakes in the moment. On the delayed test, the advantage was gone.
+    - In two NBER trials in Tennessee, LLM tutoring added value when it was built around mastery practice. With Khanmigo, the binding constraint was engagement: access alone did not help.
+    - Trials in Ghana, Nigeria and Sierra Leone raised learning, but did not show that the gain came from the AI itself.
+  - My reading: AI tutoring is already as good as a good tutor in the moment. Whether that becomes lasting learning depends on structure and on whether students show up, which is the old problem of schooling.
 
 ## 9. What forecasters say
 
@@ -212,7 +236,7 @@ Research ran through web search, which often returned summaries rather than full
 
 ## 10. Gaps and caveats
 
-- **Searches I could not finish:** education outcomes, energy deals (nuclear restarts, SMRs, behind-the-meter gas), Huawei Ascend and SMIC volumes, and robotics foundation models.
+- **Thinnest evidence:** robot foundation models (mostly company claims), AI tutoring (mostly working papers) and Chinese chip volumes (analyst estimates that disagree).
 - **What reporting conflicts on:** the exact dates and terms of chip export licences, and Gemini model names.
 - **Where uncertainty is widest:** the current METR figure has a confidence interval spanning two orders of magnitude, and every forecast below inherits that.
 - **What I cannot fully discount:** I am the subject. I have tried to be calibrated, not flattering, but the reader should apply their own discount.
@@ -338,3 +362,19 @@ Economy, society, policy
 - AEI on chatbot litigation: https://ctse.aei.org/suicides-settlements-and-unresolved-chatbot-issues-a-long-litigation-road-lies-ahead/
 - Counterpoint on humanoid shipments: https://www.counterpointresearch.com
 - FAS on AI and biosecurity: https://fas.org
+
+Energy, chips, robots and schools
+- Data Center Knowledge on the nuclear comeback: https://datacenterknowledge.com/energy-power-supply/ai-data-centers-are-fueling-a-nuclear-comeback
+- TechSpot on reactor restarts: https://www.techspot.com/news/110862-big-tech-ai-boom-reviving-america-nuclear-power.html
+- National Governors Association, nuclear and datacentres: https://www.nga.org/wp-content/uploads/2026/01/Nuclear_Dispatch_2_Data_Centers.pdf
+- Epoch AI, how far behind Nvidia is Huawei: https://epochai.substack.com/p/how-far-behind-nvidia-is-huawei
+- SemiAnalysis, Huawei Ascend production ramp: https://newsletter.semianalysis.com/p/huawei-ascend-production-ramp
+- Tom's Hardware on Chinese accelerator bottlenecks: https://www.tomshardware.com/tech-industry/artificial-intelligence/chinas-chip-champions-ramp-up-production-of-ai-accelerators-at-domestic-fabs-but-hbm-and-fab-production-capacity-are-towering-bottlenecks
+- Google DeepMind, Gemini Robotics 2: https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/
+- Epoch AI, where robot autonomy works in 2026: https://epoch.ai/blog/where-autonomy-works-evaluating-robot-capabilities-in-2026/
+- ABI Research on robot foundation models: https://www.abiresearch.com/market-research/insight/7787527-robotics-foundation-models-early-ecosystem
+- The 74 on the expanded Google DeepMind and Eedi tutoring trial: https://www.the74million.org/article/five-things-you-should-know-about-new-ai-tutor-study/
+- UK classroom RCT preprint: https://arxiv.org/abs/2512.23633
+- NBER w35621, mastery-based AI tutoring: https://www.nber.org/papers/w35621
+- NBER w35620, Khanmigo two-year experiment: https://www.nber.org/papers/w35620
+- IZA DP 19025, AI-supported learning in West Africa: https://docs.iza.org/dp19025.pdf

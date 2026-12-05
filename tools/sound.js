@@ -1,5 +1,6 @@
 /* Sound. Everything is computed from the same timeline as the picture.
-   - A soft chord pad, one chord per year, crossfading slowly.
+   - A soft chord pad, one chord per year, crossfading slowly: a falling bass through the
+     measured years, open fifths through the guessed ones, and back to the first chord.
    - The pen: filtered noise that follows the strokes, fine for ink, grainier for pencil.
    - A soft tick for every month the line passes, a bell for every year (rising through
      the measured years, falling through the guessed ones), a low bell for today. */
@@ -24,18 +25,21 @@ function synthSound(){
  for(const[k0,k1,,,st]of KEY)for(let i=Math.floor(k0*sr/CR);i<k1*sr/CR&&i<nc;i++)(st==='p'?PEN_P:PEN_I)[i]=.75;
  const ctl=(a,j)=>{const f=j/CR,i=f|0;return a[i]+(a[i+1]-a[i])*(f-i)};
  const MU=window.__mute||{};
- /* 1. a soft chord pad, one chord per year, crossfading slowly */
+ /* 1. a soft chord pad, one chord per year, crossfading slowly; the upper voices are doubled an octave up so small speakers carry it */
  if(!MU.shep){const tp=y=>tWhenPen(y-.004),mid=m=>440*Math.pow(2,(m-69)/12);
-  const CH=[[0,[45,52,57,60]],[tp(2024),[41,48,57,60]],[tp(2025),[48,55,60,64]],[tp(2026),[43,50,59,62]],[tNow,[45,52,57,60]],
-   [tp(2028),[41,48,53,57]],[tp(2029),[50,57,62,65]],[tp(2030),[40,47,52,55]],[tp(2031),[48,55,60,64]],[tp(2032),[41,48,57,60]],[tp(2033),[45,52,57,60]],[T_Z0,[45,52,57,64]],
+  /* The measured years walk down a bass line, A G F E, and stop on a suspended chord at today.
+     The guessed years use open fifths and fourths: fewer thirds, less certainty. The coda returns
+     to the opening chord, and the card resolves through F and C back to it. */
+  const CH=[[0,[45,52,59,60]],[tp(2024),[43,50,57,60]],[tp(2025),[41,48,57,62]],[tp(2026),[40,47,55,62]],[tNow,[40,47,57,64]],
+   [tp(2027),[38,45,55,60]],[tp(2028),[40,47,57,62]],[tp(2029),[38,45,52,62]],[tp(2030),[36,43,50,60]],[tp(2031),[41,48,57,64]],[tp(2032),[43,50,57,62]],[tp(2033),[40,47,52,59]],[T_Z0,[45,52,59,60]],
    [T_CARD0+1,[41,48,57,64]],[T_CARD0+10.5,[48,55,59,64]],[T_CARD0+20,[45,52,59,60]],[1e9,[]]];
-  const ph=new Float64Array(CH.length*8);
+  const ph=new Float64Array(CH.length*12);
   for(let j0=0;j0<n;j0+=CR){const t=j0/sr,g=GS[j0/CR];if(g<1e-4)continue;
    const gw=CH.map((c,k)=>k<CH.length-1?ss(c[0]-2,c[0]+2,t)*(1-ss(CH[k+1][0]-2,CH[k+1][0]+2,t)):0);
    for(let j=j0;j<j0+CR&&j<n;j++){let a=0,b=0;
     for(let k=0;k<CH.length-1;k++){if(gw[k]<1e-4)continue;const nt=CH[k][1];
-     for(let q=0;q<4;q++){const f=mid(nt[q]),w=(q===0?1.2:q===3?.55:.85)*gw[k];
-      let x=ph[k*8+q]+f/sr;if(x>=1)x-=1;ph[k*8+q]=x;let y=ph[k*8+q+4]+(f+.18+q*.05)/sr;if(y>=1)y-=1;ph[k*8+q+4]=y;
+     for(let q=0;q<6;q++){const f=mid(q<4?nt[q]:nt[q-2]+12),w=(q===0?.95:q===3?.6:q>3?.3:.85)*gw[k];
+      let x=ph[k*12+q]+f/sr;if(x>=1)x-=1;ph[k*12+q]=x;let y=ph[k*12+q+6]+(f+.18+q*.05)/sr;if(y>=1)y-=1;ph[k*12+q+6]=y;
       a+=w*sn(x);b+=w*sn(y)}}
     const v=.03*g*(1+.08*Math.sin(TAU*.07*j/sr));dL[j]+=v*(a*.7+b*.3);dR[j]+=v*(a*.3+b*.7);eL[j]+=v*.6*a;eR[j]+=v*.6*b}}}
  /* 2. the pen */
