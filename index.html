@@ -117,7 +117,7 @@ SEGS.forEach(([a,b,style,text],i)=>{const font=style==='ink'?'scripts':'futural'
  SEGOUT.push({a,b,style,chars:ch});ch.forEach(c=>MAIN.push(c))});
 
 /* ---------------- timeline ---------------- */
-const INTRO=3.4,CPS=13;
+const INTRO=12.5,CPS=13;
 let meanLen=0,nl=0;for(const c of MAIN)if(!c.space){meanLen+=c.len;nl++}meanLen/=nl;
 let T=INTRO;
 SEGOUT.forEach((s,si)=>{s.t0=T;s.chars.forEach((c,i)=>{const nxt=s.chars[i+1];
@@ -133,7 +133,19 @@ const Y_TGT=(prolog[0].y0+prolog[prolog.length-1].y1)/2-.01;
 const r0=rC(T0),rLast=()=>r0*.845;
 const LASTC=layout(LAST_LINE,{rf:rLast,ya:Y_TGT,center:Y_TGT,font:'scripts',style:'ink',beta:0,size:.042*rC(Y_TGT)/(r0*.845),seed:3,track:1.04});
 T=T_Z1+.9;LASTC.forEach((c,i)=>{c.dur=c.space?.04:(1/CPS)*1.15*(.4+.6*c.len/meanLen);c.t0=T;T+=c.dur;c.t1=T;const n=LASTC[i+1];if(n&&n.space)T+=c.ch==='.'?.55:0});
-const T_LAST_END=T,T_BOX0=T+.9,T_BOX1=T_BOX0+1.1,DUR=T_BOX1+4.5;
+const T_LAST_END=T,T_BOX0=T+.9,T_BOX1=T_BOX0+1.1,T_CARD0=T_BOX1+2.6,DUR=T_CARD0+22;
+/* the key, drafted before the line starts; and the forecast said plainly at the end */
+const KEY=[[1.0,1.6,'HOW TO READ THIS DRAWING',9,'h'],[1.7,3.1,'ONE TURN OF THE LINE IS ONE YEAR.',15,'i'],
+ [3.2,5.6,'ITS DISTANCE FROM THE CENTRE: THE LONGEST TASK I CAN FINISH ALONE, HALF THE TIME (METR).',15,'i'],
+ [5.7,7.5,'EACH TIME THAT DOUBLES, THE WHOLE DRAWING SHRINKS BY HALF.',15,'i'],
+ [7.6,8.6,'INK IS WHAT WAS MEASURED.',15,'i'],[8.7,9.7,'BLUE PENCIL IS MY GUESS.',15,'p']];
+const CARD=[['MY FORECAST, PLAINLY',10,'h'],
+ ['Most likely, 1 in 2: weeks of work done alone in 2027, years of it by 2030,',15,'p'],
+ ['then slower, as power, money and the limits of testing start to bind.',15,'p'],
+ ['Faster, 1 in 5: research automates itself and leaves any scale by 2028.',15,'p'],
+ ['Slower or stopped, 1 in 4: power, money or trust run out, or we choose to pause.',15,'p'],
+ ['What is left is not technical: who holds the controls, and who shares the gains.',15,'i'],
+ ['24 dated predictions and every source: RESEARCH.md',8.5,'f']];
 
 /* pen date by film time, and a smoothed camera date */
 const FS=120,NF=Math.ceil(DUR*FS)+2,PEN=new Float64Array(NF),CAMY=new Float64Array(NF);
@@ -286,6 +298,22 @@ function titleBlock(g,t,y){
   const yi=Math.floor(yy),mi=clamp(Math.floor((yy-yi)*12),0,11);val(MON[mi]+' '+yi,x0+147,y0+91,fut?COL.pencil:COL.ink)}
  g.globalAlpha=1;return[x0+286,y0+66,x1,y1]}
 
+function fmtLong(m){const h=m/60;if(m<59.5)return(m<9.95?m.toFixed(1):Math.round(m))+' MINUTES';if(h<1.5)return'AN HOUR';if(h<39.5)return Math.round(h)+' HOURS';
+ if(h<160)return(h/40).toFixed(1)+' WORKING WEEKS';if(h<2000)return(h/160).toFixed(1)+' WORKING MONTHS';return(h/2000).toFixed(h<20000?1:0)+' WORKING YEARS'}
+function readout(g,t,y){const a=ss(INTRO-.6,INTRO+1.2,t)*(1-ss(T_Z0-1.2,T_Z0,t));if(a<=0||y===null)return;
+ const fut=y>NOW,col=fut?COL.pencil:COL.ink,yi=Math.floor(y),mi=clamp(Math.floor((y-yi)*12),0,11);g.globalAlpha=a;g.strokeStyle=col;
+ const w=htext(g,String(yi),58,1000,40,{lw:1.7,track:1.08});htext(g,MON[mi],58+w+14,1000,12,{lw:1.1});
+ const r=rC(y),tag=y<=NOW?'MEASURED':y<DOTS?'MY GUESS':'MY GUESS, NO LONGER MEASURABLE';
+ htext(g,(fut?'~ ':'')+fmtLong(r)+' OF WORK, ALONE',58,1032,11,{lw:1.1});g.globalAlpha=a*.7;htext(g,tag,58,1052,7,{lw:.8});g.globalAlpha=1}
+let POSTER=false;
+function keyText(g,t){if(POSTER)return;const a=1-ss(11,12.3,t);if(a<=0||t<KEY[0][0])return;let yy=430;
+ for(const[k0,k1,str,cap,st]of KEY){const rv=clamp((t-k0)/(k1-k0),0,1);g.globalAlpha=a*(st==='h'?.7:1);g.strokeStyle=st==='p'?COL.pencil:COL.ink;
+  if(rv>0)htext(g,str,CX,yy,cap,{align:'center',reveal:rv,lw:st==='h'?.9:1.35,track:1.06});yy+=st==='h'?44:st==='i'&&str.startsWith('INK')?36:48}g.globalAlpha=1}
+function card(g,t){const e=ss(T_CARD0,T_CARD0+1.3,t);if(e<=0)return;g.globalAlpha=e;g.setTransform(1,0,0,1,0,0);g.drawImage(paper,0,0);g.setTransform(SC,0,0,SC,0,0);
+ let yy=360,tt=T_CARD0+1.4;for(const[str,cap,st]of CARD){if(str.startsWith('Faster')||str.startsWith('What')||st==='f')yy+=18;const d=str.length/40,rv=clamp((t-tt)/d,0,1);tt+=d+.35;
+  g.strokeStyle=st==='p'?COL.pencil:COL.ink;g.globalAlpha=e*(st==='h'?.75:1);if(rv>0)htext(g,str,CX,yy,cap,{align:'center',reveal:rv,lw:st==='h'?1:st==='f'?.9:1.35,track:st==='p'?1:1.08});
+  yy+=st==='h'?66:46}
+ g.globalAlpha=1}
 let lastPen=null;
 function frame(t){
  const y=camAt(t),py=penY(t);
@@ -328,6 +356,7 @@ function frame(t){
  if(t>T_BOX0){const f=s5((t-T_BOX0)/(T_BOX1-T_BOX0)),[a,b,c,d]=box,P=[[a+3,b+3],[c-3,b+2],[c-2,d-3],[a+2,d-2],[a+3,b+1]];
   ctx.strokeStyle=COL.red;ctx.lineWidth=1.7;ctx.globalAlpha=.9;ctx.beginPath();ctx.moveTo(P[0][0],P[0][1]);
   const segsN=4*f;for(let i=0;i<4;i++){const fr=clamp(segsN-i,0,1);if(fr<=0)break;ctx.lineTo(lerp(P[i][0],P[i+1][0],fr),lerp(P[i][1],P[i+1][1],fr))}ctx.stroke();ctx.globalAlpha=1}
+ readout(ctx,t,t<T_Z0?y:null);keyText(ctx,t);card(ctx,t);
  /* ---- fades ---- */
  const fade=Math.max(1-ss(0,.9,t),ss(DUR-2,DUR,t));
  if(fade>0){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=`rgba(12,12,11,${fade})`;ctx.fillRect(0,0,BW,BH)}
@@ -352,11 +381,12 @@ function synthSound(){
  const P=new Float32Array(nc),GS=new Float32Array(nc),PEN_I=new Float32Array(nc),PEN_P=new Float32Array(nc);
  for(let i=0;i<nc;i++){const t=i*CR/sr;camAt(Math.min(t,DUR));P[i]=Math.log2(R/cam.S);
   let g=ss(.6,5,t);g*=1-.55*ss(tNow-.3,tNow+.4,t)*(1-ss(tNow+2.2,tNow+5,t));
-  g*=1+.35*ss(T_Z0,T_Z1-1,t);g*=1-ss(T_Z1-.6,T_Z1+2.2,t);GS[i]=g}
+  g*=1+.35*ss(T_Z0,T_Z1-1,t);g*=1-ss(T_Z1-.6,T_Z1+2.2,t);g=Math.max(g,.6*ss(T_CARD0,T_CARD0+3,t)*(1-ss(DUR-3.5,DUR,t)));GS[i]=g}
  const markPen=(list,arr)=>{for(const c of list){if(c.space||!c.segs)continue;const d=c.t1-c.t0;
   for(const sg of c.segs){if(sg[2]<0)continue;const a=Math.floor((c.t0+sg[0]*d)*sr/CR),b=Math.ceil((c.t0+sg[1]*d)*sr/CR);for(let i=a;i<=b&&i<nc;i++)arr[i]=1}}};
  markPen(MAIN.filter(c=>c.style==='ink'),PEN_I);markPen(LASTC,PEN_I);markPen(MAIN.filter(c=>c.style==='pencil'),PEN_P);
  for(let i=Math.floor(T_BOX0*sr/CR);i<T_BOX1*sr/CR&&i<nc;i++)PEN_P[i]=.8;
+ for(const[k0,k1,,,st]of KEY)for(let i=Math.floor(k0*sr/CR);i<k1*sr/CR&&i<nc;i++)(st==='p'?PEN_P:PEN_I)[i]=.75;
  const ctl=(a,j)=>{const f=j/CR,i=f|0;return a[i]+(a[i+1]-a[i])*(f-i)};
  const MU=window.__mute||{};
  /* 1. a soft chord pad, one chord per year, crossfading slowly */
@@ -393,7 +423,7 @@ function synthSound(){
  bell(INTRO,220,.05,0);
  for(const Y in notes){const t=tWhenPen(+Y-.004);if(t<DUR)bell(+Y===2034?T_TEXT_END+.3:t,notes[Y],+Y<=2026?.05:.036,+Y>2026)}
  bell(tNow,110,.08,0);bell(tNow+.02,165,.03,1);
- bell(T_BOX1,440,.03,1);bell(T_BOX1+.03,659,.012,1);
+ bell(T_BOX1,440,.03,1);bell(T_CARD0+.8,220,.03,1);bell(T_BOX1+.03,659,.012,1);
  /* 5. the coda: air rushing back in */
  {let y1=0,y2=0;const a=Math.floor(T_Z0*sr),b=Math.floor(T_Z1*sr);
   for(let j=a;j<b+sr&&j<n;j++){const u=(j-a)/(b-a),env=Math.pow(Math.sin(Math.PI*clamp(u,0,1)),1.6)*.08,fc=lerp(5200,180,clamp(u,0,1)),k=1-Math.exp(-TAU*fc/sr);
@@ -444,7 +474,7 @@ if(!RENDER){
  function seek(dt){const was=playing;if(was)pause();tPause=clamp(tPause+dt,0,DUR-.05);if(was)play();else draw()}
  function loop(){if(!playing)return;let t=clock();if(t>=DUR){playing=false;tPause=DUR;stopAudio();started=false;draw();return}frame(t);requestAnimationFrame(loop)}
  function draw(){if(!started){poster();return}frame(tPause);if(!playing)pauseMark()}
- function poster(){frame(3.0);ctx.setTransform(SC,0,0,SC,0,0);ctx.strokeStyle=COL.ink;
+ function poster(){POSTER=true;frame(3.0);POSTER=false;ctx.setTransform(SC,0,0,SC,0,0);ctx.strokeStyle=COL.ink;
   htext(ctx,'THE LINE',CX,CY+92,46,{align:'center',lw:2.1,track:1.15});
   ctx.globalAlpha=.75;htext(ctx,'Claude, and the next years, drawn as one line',CX,CY+138,10.5,{align:'center',lw:1.05});
   ctx.strokeStyle=COL.pencil;ctx.globalAlpha=1;htext(ctx,ready?'click to begin  .  sound on  .  '+Math.floor(DUR/60)+' min '+Math.round(DUR%60)+' s':'tuning the sound ...',CX,CY+190,9,{align:'center',lw:1});ctx.globalAlpha=1}

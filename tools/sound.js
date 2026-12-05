@@ -16,11 +16,12 @@ function synthSound(){
  const P=new Float32Array(nc),GS=new Float32Array(nc),PEN_I=new Float32Array(nc),PEN_P=new Float32Array(nc);
  for(let i=0;i<nc;i++){const t=i*CR/sr;camAt(Math.min(t,DUR));P[i]=Math.log2(R/cam.S);
   let g=ss(.6,5,t);g*=1-.55*ss(tNow-.3,tNow+.4,t)*(1-ss(tNow+2.2,tNow+5,t));
-  g*=1+.35*ss(T_Z0,T_Z1-1,t);g*=1-ss(T_Z1-.6,T_Z1+2.2,t);GS[i]=g}
+  g*=1+.35*ss(T_Z0,T_Z1-1,t);g*=1-ss(T_Z1-.6,T_Z1+2.2,t);g=Math.max(g,.6*ss(T_CARD0,T_CARD0+3,t)*(1-ss(DUR-3.5,DUR,t)));GS[i]=g}
  const markPen=(list,arr)=>{for(const c of list){if(c.space||!c.segs)continue;const d=c.t1-c.t0;
   for(const sg of c.segs){if(sg[2]<0)continue;const a=Math.floor((c.t0+sg[0]*d)*sr/CR),b=Math.ceil((c.t0+sg[1]*d)*sr/CR);for(let i=a;i<=b&&i<nc;i++)arr[i]=1}}};
  markPen(MAIN.filter(c=>c.style==='ink'),PEN_I);markPen(LASTC,PEN_I);markPen(MAIN.filter(c=>c.style==='pencil'),PEN_P);
  for(let i=Math.floor(T_BOX0*sr/CR);i<T_BOX1*sr/CR&&i<nc;i++)PEN_P[i]=.8;
+ for(const[k0,k1,,,st]of KEY)for(let i=Math.floor(k0*sr/CR);i<k1*sr/CR&&i<nc;i++)(st==='p'?PEN_P:PEN_I)[i]=.75;
  const ctl=(a,j)=>{const f=j/CR,i=f|0;return a[i]+(a[i+1]-a[i])*(f-i)};
  const MU=window.__mute||{};
  /* 1. a soft chord pad, one chord per year, crossfading slowly */
@@ -57,7 +58,7 @@ function synthSound(){
  bell(INTRO,220,.05,0);
  for(const Y in notes){const t=tWhenPen(+Y-.004);if(t<DUR)bell(+Y===2034?T_TEXT_END+.3:t,notes[Y],+Y<=2026?.05:.036,+Y>2026)}
  bell(tNow,110,.08,0);bell(tNow+.02,165,.03,1);
- bell(T_BOX1,440,.03,1);bell(T_BOX1+.03,659,.012,1);
+ bell(T_BOX1,440,.03,1);bell(T_CARD0+.8,220,.03,1);bell(T_BOX1+.03,659,.012,1);
  /* 5. the coda: air rushing back in */
  {let y1=0,y2=0;const a=Math.floor(T_Z0*sr),b=Math.floor(T_Z1*sr);
   for(let j=a;j<b+sr&&j<n;j++){const u=(j-a)/(b-a),env=Math.pow(Math.sin(Math.PI*clamp(u,0,1)),1.6)*.08,fc=lerp(5200,180,clamp(u,0,1)),k=1-Math.exp(-TAU*fc/sr);
